@@ -797,11 +797,13 @@ check 'no mpv, brew accepted: brew install mpv run' is "$(cat "$h/brew.log" 2>/d
 check 'no mpv, brew accepted: suji installed' test "$rc" = 0 -a -f "$h/.config/mpv/scripts/suji/main.lua"
 check 'no mpv, brew accepted: the new mpv found' grep -qx 'mpv_path=/opt/homebrew/bin/mpv' "$h/.config/mpv/script-opts/thumbfast.conf"
 check 'no mpv, brew accepted: no help' hasnt "$out" 'download mpv.app'
+check 'no mpv, brew accepted: the short warning only' test -n "$(grep -x 'mpv was not found.' "$out")" -a -z "$(grep -F 'Install it first' "$out")"
 h=$(newhome brew-no)
 answers 'n\n0\n'
 SUJI_TEST_OS=Darwin SUJI_TEST_MPV='' SUJI_TEST_BREW="$fake/brew" run "$h" --action install
 check 'no mpv, brew turned down: asked, not run' test -n "$(grep -F 'Install mpv with Homebrew now' "$out")" -a ! -e "$h/brew.log"
 check 'no mpv, brew turned down: how to get mpv' has "$out" 'download mpv.app'
+check 'no mpv, brew turned down: the short warning, then the full one' test "$(grep -F 'mpv was not found' "$out" | tr '\n' '|')" = 'mpv was not found.|mpv was not found. Install it first: https://mpv.io/installation/|'
 check 'no mpv, brew turned down: the folders still offered' test "$rc" = 0 -a -n "$(grep -F Cancelled "$out")"
 h=$(newhome brew-fail)
 answers 'y\n0\n'
@@ -816,11 +818,13 @@ h=$(newhome brew-none)
 answers '0\n'
 SUJI_TEST_OS=Darwin SUJI_TEST_MPV='' run "$h" --action install
 check 'no mpv, no brew: not offered, how to get mpv' test -z "$(grep -F 'Homebrew now' "$out")" -a -n "$(grep -F 'download mpv.app' "$out")"
+check 'no mpv, no brew: the full warning only' test "$(grep -F 'mpv was not found' "$out" | tr '\n' '|')" = 'mpv was not found. Install it first: https://mpv.io/installation/|'
 no_answers
 h=$(newhome brew-yes-flag)
 SUJI_TEST_OS=Darwin SUJI_TEST_MPV='' SUJI_TEST_BREW="$fake/brew" run "$h" --yes --action install
 check 'no mpv, --yes: brew not run, nothing more said' test "$rc" = 0 -a ! -e "$h/brew.log" -a -z "$(grep -F -e 'Homebrew now' -e 'download mpv.app' "$out")"
 check 'no mpv, --yes: suji installed as before' test -f "$h/.config/mpv/scripts/suji/main.lua"
+check 'no mpv, --yes: the full warning, as before' has "$out" 'mpv was not found. Install it first: https://mpv.io/installation/'
 h=$(newhome linux-help)
 answers '0\n'
 SUJI_TEST_MPV='' SUJI_TEST_BREW="$fake/brew" run "$h" --action install

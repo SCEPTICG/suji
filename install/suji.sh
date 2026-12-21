@@ -161,6 +161,7 @@ suji_text_en() {
         readonly_warn) s='Cannot write to %s.' ;;
         readonly_skip) s='Skipping %s.' ;;
         none_found) s='mpv was not found. Install it first: https://mpv.io/installation/' ;;
+        none_found_brew) s='mpv was not found.' ;;
         brew_offer) s='Install mpv with Homebrew now ("brew install mpv")?' ;;
         brew_failed) s='brew finished with code %s.' ;;
         none_mac_help) s='Install mpv with Homebrew (https://brew.sh): "brew install mpv"; or download mpv.app (https://mpv.io/installation/) into Applications. Then run this installer again.' ;;
@@ -258,6 +259,7 @@ suji_text_es() {
         readonly_warn) s='No se puede escribir en %s.' ;;
         readonly_skip) s='Se omite %s.' ;;
         none_found) s='No se ha encontrado mpv. Instálalo primero: https://mpv.io/installation/' ;;
+        none_found_brew) s='No se ha encontrado mpv.' ;;
         brew_offer) s='¿Instalar ahora mpv con Homebrew ("brew install mpv")?' ;;
         brew_failed) s='brew ha terminado con el código %s.' ;;
         none_mac_help) s='Instala mpv con Homebrew (https://brew.sh): "brew install mpv"; o descarga mpv.app (https://mpv.io/installation/) en Aplicaciones. Después vuelve a ejecutar este instalador.' ;;
@@ -1332,25 +1334,26 @@ suji_brew() {
     done
 }
 
-# mpv missing, with questions: on macOS offer Homebrew and look for mpv again
-# (MPV_EXE), otherwise say how to get it. Without questions nothing is done,
-# and the end of the input is a no.
+# mpv missing: says so and, with questions, on macOS offers Homebrew and looks
+# for mpv again (MPV_EXE), otherwise says how to get it. Without questions
+# only the warning; the end of the input is a no.
 offer_mpv() {
-    local brew code
-    [ "$NONINTERACTIVE" = 1 ] && return 0
-    if [ "$OS" = Darwin ]; then
-        brew=$(suji_brew)
-        if [ -n "$brew" ] && confirm "$(T brew_offer)" yes no; then
+    local brew='' code
+    if [ "$NONINTERACTIVE" != 1 ] && [ "$OS" = Darwin ]; then brew=$(suji_brew); fi
+    if [ -n "$brew" ]; then
+        # The full warning (install it first) only once that is still to do.
+        warn "$(T none_found_brew)"
+        if confirm "$(T brew_offer)" yes no; then
             "$brew" install mpv </dev/null
             code=$?
             [ "$code" = 0 ] || warn "$(T brew_failed "$code")"
             MPV_EXE=$(suji_find_mpv)
             [ -z "$MPV_EXE" ] || return 0
         fi
-        warn "$(T none_mac_help)"
-    else
-        warn "$(T none_linux_help)"
     fi
+    warn "$(T none_found)"
+    [ "$NONINTERACTIVE" = 1 ] && return 0
+    if [ "$OS" = Darwin ]; then warn "$(T none_mac_help)"; else warn "$(T none_linux_help)"; fi
 }
 
 # Candidates: C_KIND (mpv, flatpak, snap, folder), C_DIR and C_EXE.
@@ -2167,7 +2170,6 @@ main() {
 
     MPV_EXE=$(suji_find_mpv)
     if [ "$action" = install ] && [ -z "$MPV_EXE" ] && { [ "$OS" = Darwin ] || ! { suji_flatpak_mpv || suji_snap_mpv; }; }; then
-        warn "$(T none_found)"
         offer_mpv
     fi
     find_candidates
