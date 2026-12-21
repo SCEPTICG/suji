@@ -30,6 +30,10 @@
 --   paused         boolean     Playback is paused.
 --   dragging       boolean     The user is dragging the timeline or something
 --                              in the row (the volume slider).
+--   nudged         boolean     A seek with a key less than hide_delay
+--                              seconds ago, while suji shows its own
+--                              messages instead of mpv's (core/osd.lua):
+--                              the controls show it as mpv's bar would.
 --
 -- Questions this function answers:
 --   * Does closeness grow linearly, or along a curve (slow at first, then
@@ -43,8 +47,9 @@
 local M = {}
 
 function M.compute(input)
-    -- Never hide while the user is working with the bar or has paused.
-    if input.dragging or input.on_bar or input.on_controls or input.paused then return 1 end
+    -- Never hide while the user is working with the bar or has paused, nor
+    -- right after a seek with a key.
+    if input.dragging or input.on_bar or input.on_controls or input.paused or input.nudged then return 1 end
     -- Cursor outside the window, or the mouse has been still long enough.
     if not input.distance then return 0 end
     if input.idle_time >= input.hide_delay then return 0 end

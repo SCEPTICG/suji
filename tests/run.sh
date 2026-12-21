@@ -3,7 +3,8 @@
 # (tests/install.test.sh, which needs bash and zip), the tests of
 # install/suji.ps1 (tests/install.Tests.ps1, with PowerShell 7 if there is
 # one), a smoke test with a windowless mpv and, if xvfb-run is installed, a
-# real drag and click test, a test of the messages other scripts send, a menu
+# real drag and click test, a test of the messages other scripts send, a
+# test of suji's own messages in place of mpv's, a menu
 # test (which also needs ffmpeg and mkvmerge), a test of the size the more
 # menu remembers, a thumbnail test with a fake thumbfast, a double click test,
 # a double click on prev and an action button test (which also need
@@ -146,6 +147,52 @@ else
         printf '%s\n' "$out" | grep 'xvfb-api:'
     else
         printf 'xvfb-api: FAIL\n%s\n' "$out"
+        status=1
+    fi
+fi
+
+# suji's own messages, with mpv's terminal OSD forced on (statusline=status
+# lets its lines through): suji's notice of the volume and not mpv's, the
+# message of another script still there, the controls on a seek with a
+# key and osd-level given back at quit.
+if [ -z "$tmp" ]; then
+    echo "xvfb-notices: skipped (no xvfb-run)"
+elif [ ! -s "$tmp/t.mkv" ]; then
+    echo "xvfb-notices: skipped (could not make the test video)"
+else
+    printf 'F1 add volume 7\n' >"$tmp/notices.conf"
+    out=$(timeout 60 xvfb-run -a mpv --no-config --input-conf="$tmp/notices.conf" --vo=x11 --ao=null \
+        --geometry=640x480 --keep-open=yes --term-osd=force --script=./suji \
+        --script=tests/xvfb_notices.lua --script-opts=suji-debug=yes \
+        --msg-level=all=no,suji=info,xvfb_notices=info,statusline=status \
+        "$tmp/t.mkv" 2>&1)
+    rc=$?
+    out=$(printf '%s\n' "$out" | tr '\r' '\n')
+    if printf '%s\n' "$out" | grep '^\[suji\]' | grep -qiE 'error|warn|traceback'; then
+        printf 'xvfb-notices: FAIL\n%s\n' "$out"
+        status=1
+    elif [ "$rc" -ne 0 ]; then
+        printf 'xvfb-notices: FAIL (exit code %s)\n%s\n' "$rc" "$out"
+        status=1
+    elif ! printf '%s\n' "$out" | grep -q '^\[suji\] notice info: Volume 107%'; then
+        printf 'xvfb-notices: FAIL (no notice of the volume)\n%s\n' "$out"
+        status=1
+    elif printf '%s\n' "$out" | grep -q 'Volume: 107%'; then
+        printf 'xvfb-notices: FAIL (mpv showed its own volume message)\n%s\n' "$out"
+        status=1
+    elif ! printf '%s\n' "$out" | grep -q 'other-script-osd'; then
+        printf 'xvfb-notices: FAIL (mp.osd_message of another script did not show)\n%s\n' "$out"
+        status=1
+    elif ! printf '%s\n' "$out" | grep -q '^\[suji\] seek with a key'; then
+        printf 'xvfb-notices: FAIL (no controls on a seek with a key)\n%s\n' "$out"
+        status=1
+    elif ! printf '%s\n' "$out" | grep -q 'xvfb-notices: osd-level at quit 1$'; then
+        printf 'xvfb-notices: FAIL (osd-level not given back at quit)\n%s\n' "$out"
+        status=1
+    elif printf '%s\n' "$out" | grep -q 'xvfb-notices: ok'; then
+        printf '%s\n' "$out" | grep 'xvfb-notices: ok'
+    else
+        printf 'xvfb-notices: FAIL\n%s\n' "$out"
         status=1
     fi
 fi

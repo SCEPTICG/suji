@@ -17,6 +17,8 @@
 -- once.
 -- With the cursor moved onto one, the controls stay on screen, as over
 -- the row.
+-- A seek with a key brings the controls up as a move of the mouse would
+-- (M.nudge, from core/osd.lua).
 
 local msg = require "mp.msg"
 local opts = require "core.options"
@@ -33,6 +35,7 @@ local M = {}
 local pos           -- { x, y } in OSD pixels, nil when unknown or outside
 local seen_real = false
 local last_move = 0
+local nudged_at = -math.huge -- mp.get_time() of the last seek with a key (M.nudge)
 local hit           -- zone under the cursor (see layout.hit) or nil
 -- The action button under the cursor when it last moved, or nil. Only
 -- that one keeps the controls on screen: a button that comes up under a
@@ -80,6 +83,7 @@ function M.input(now)
             or (pos ~= nil and moved_onto ~= nil and actions.at(pos.x, pos.y) == moved_onto),
         paused = state.paused,
         dragging = captured ~= nil,
+        nudged = now - nudged_at < opts.hide_delay,
     }
 end
 
@@ -166,10 +170,14 @@ end
 local function drag(x, y)
     local box = layout.find(layout.current(), captured)
     if not box then return release(false) end
+    state.own_change = mp.get_time()
     modules.call(captured, "move", box, x, y)
 end
 
+-- A click, a drag or the wheel on suji: what it changes is suji's own
+-- doing, with no notice (state.own_change, core/osd.lua).
 local function on_button(e)
+    state.own_change = mp.get_time()
     if e.event == "down" then
         if pos then press(pos.x, pos.y) end
     elseif e.event == "up" then
@@ -183,6 +191,7 @@ end
 
 local function wheel(dir)
     return function()
+        state.own_change = mp.get_time()
         if pos and menu.contains(pos.x, pos.y) then menu.wheel(dir)
         elseif hit then modules.call(hit.mod, "wheel", dir) end
     end
@@ -245,6 +254,7 @@ function M.refresh()
         pos = nil
         set_hit(nil)
         idle_timer:kill()
+        nudged_at = -math.huge
         drop_held()
     end
     local usable = hit ~= nil and (not hit.bar or state.has_timeline())
@@ -276,7 +286,7 @@ function M.on_mouse_pos(p)
         pos = nil
         drop_held()
         release()
-        idle_timer:kill()
+        M.rearm() -- only for a nudge now
     elseif seen_real or p.x ~= 0 or p.y ~= 0 then
         -- Some backends report (0, 0) before the first real movement.
         seen_real = true
@@ -298,14 +308,25 @@ function M.on_mouse_pos(p)
     M.refresh()
 end
 
--- Idle timer to hide_delay after the last move (+ margin for its resolution).
+-- Idle timer to hide_delay after the last move of a cursor in the window,
+-- or after the last nudge, whichever is later (+ margin for its
+-- resolution).
 function M.rearm()
     idle_timer:kill()
-    local left = last_move + opts.hide_delay + 0.05 - mp.get_time()
-    if pos and left > 0 then
+    local left = math.max(pos and last_move or -math.huge, nudged_at) + opts.hide_delay + 0.05 - mp.get_time()
+    if left > 0 then
         idle_timer.timeout = left
         idle_timer:resume()
     end
+end
+
+-- A seek with a key (core/osd.lua): the controls come up as if the mouse
+-- had moved, wherever it is, for hide_delay.
+function M.nudge()
+    if not opts.enabled then return end
+    nudged_at = mp.get_time()
+    M.rearm()
+    M.refresh()
 end
 
 -- The zones moved: the window size, the scale or the row changed. A module

@@ -1,8 +1,9 @@
 -- Messages from other scripts: open-menu, update-menu, close-menu,
--- set-button, show-action and hide-action (docs/api.md has them all). The
--- work is done by the menu service (core/menu.lua), the named buttons
--- (modules/button.lua) and the action buttons (modules/actions.lua); this
--- file reads the arguments.
+-- set-button, show-action, hide-action and suji-message (docs/api.md has
+-- them all). The work is done by the menu service (core/menu.lua), the
+-- named buttons (modules/button.lua), the action buttons
+-- (modules/actions.lua) and the notices (core/notices.lua); this file
+-- reads the arguments.
 --
 -- Any script, and any client of mpv's IPC, can send these messages, so
 -- every argument is untrusted: JSON is size-checked before it is parsed,
@@ -24,6 +25,7 @@ local controls = require "core.controls"
 local command = require "modules.command"
 local button = require "modules.button"
 local actions = require "modules.actions"
+local notices = require "core.notices"
 
 local M = {}
 
@@ -188,6 +190,17 @@ end)
 -- hide-action [id]: with no id, all of them.
 on("hide-action", function(id)
     if id == nil or id == "" then actions.hide() elseif type(id) == "string" then actions.hide(id) end
+end)
+
+-- suji-message <text> [type] [seconds]: a notice. While suji is turned off
+-- or messages=no, mpv shows the text instead, so it is never lost; in
+-- picture in picture, nothing.
+on("suji-message", function(t, kind, seconds)
+    local s = notices.clean(t)
+    if not s then return warn("suji-message: no text, ignored") end
+    seconds = notices.seconds(seconds)
+    if not (opts.enabled and opts.messages) then return mp.osd_message(s, seconds) end
+    notices.show(s, nil, kind, seconds)
 end)
 
 return M

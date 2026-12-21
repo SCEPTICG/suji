@@ -6,7 +6,8 @@
 -- messages (core/messages.lua), which also show action buttons
 -- (modules/actions.lua). Thumbnails on the timeline come from thumbfast
 -- (core/thumbnail.lua). Picture in picture shrinks the window and the
--- controls (core/pip.lua).
+-- controls (core/pip.lua). suji shows its own messages instead of mpv's
+-- (core/osd.lua), on cards at the top (core/notices.lua).
 
 local msg = require "mp.msg"
 local opts = require "core.options"
@@ -22,6 +23,8 @@ local menu = require "core.menu"
 local size = require "core.size"
 local thumbnail = require "core.thumbnail"
 local pip = require "core.pip"
+local notices = require "core.notices"
+local osd = require "core.osd"
 local actions = require "modules.actions"
 require "core.messages"
 
@@ -134,9 +137,13 @@ painter.set_renderer(function()
     add(actions_ass)
     -- Over the row and the action buttons it covers: none shows through.
     if v > 0 then add(thumbnail_call("render", v)) end
+    -- Below the title while it is on screen.
+    local notice_ass, notice_running = notices.render(now, v > 0 and not state.pip)
+    add(notice_ass)
     local menu_ass, menu_running = menu.render(now) -- on top of everything
     add(menu_ass)
     return table.concat(out, "\n"), animation.running(tween, now) or menu_running or actions_running or remeasured
+        or notice_running
 end)
 
 check_version()
@@ -245,6 +252,7 @@ end)
 mp.register_event("shutdown", function()
     -- The window as it was: mpv.net would remember the small one.
     pip.quit()
+    osd.quit()
     mouse.shutdown()
     mp.set_property_native(ENABLED, nil) -- nil: observers hear it too
     mp.set_property_native(VERSION_PROP, nil)
@@ -255,7 +263,9 @@ end)
 -- or comes back. The menu, a drag and the thumbnail belonged to the old
 -- controls; the action buttons hide by themselves (modules/actions.lua).
 pip.on_change(function()
+    state.own_change = mp.get_time() -- on top and the rest: no notices
     menu.close()
+    notices.clear()
     thumbnail.clear()
     mouse.release(false)
     on_layout()
@@ -285,6 +295,7 @@ local function set_enabled(on)
         pip.leave()
         menu.close(true)
         actions.hide(nil, true)
+        notices.clear()
         thumbnail.clear()
         mouse.release(false)
         if took_osc and mp.get_property_bool("osc") == false then mp.set_property_bool("osc", true) end
@@ -304,12 +315,15 @@ opts.on_update(function(changed)
         set_enabled(opts.enabled)
     end
     if changed.hide_delay then mouse.rearm() end
+    if changed.enabled or changed.messages then osd.update() end
     if changed.controls then modules.set_controls(opts.controls) end
     rescale(changed.scale and "options" or nil) -- lays out and paints
 end)
 
 state.remaining = opts.remaining_time
 if opts.enabled then set_enabled(true) end
+osd.on_seek(mouse.nudge)
+osd.update()
 size.load()
 size.on_change(function() rescale("size") end)
 rescale("start")

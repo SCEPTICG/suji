@@ -109,6 +109,29 @@ The controls appear as the mouse gets close to the bottom of the window and hide
 
 At the top left suji shows the title, with the controls: mpv's `media-title`, or the file name without its extension when the file has no title. Another script can replace it, see below.
 
+## Messages
+
+suji shows its own messages instead of mpv's. When a key changes something, a card comes up at the top centre of the window for a moment (`message_duration`, 1.5 seconds): "Volume 52%", "Speed 1.25×", "Subtitles English". A new card replaces the one on screen at once. When a key seeks, the controls come up as if the mouse had moved, instead of mpv's bar. What you change on suji itself (the volume slider, a menu) gets no card: you see it there already. In picture in picture there are no cards.
+
+The cards cover what mpv's default keys change and mpv would report:
+
+- volume and mute; speed;
+- the audio, subtitle and video tracks, named as in the menus, and "Subtitles off";
+- showing and hiding the subtitles and the secondary subtitles;
+- the subtitle and audio delays; the subtitle scale and position;
+- the chapter, after a seek with a key (not while playing into the next one);
+- looping the file and the A-B loop;
+- contrast, brightness, gamma and saturation; zoom, pan, panscan and the aspect ratio;
+- deband, deinterlace, the subtitle style override, the use of video data by ASS subtitles and staying on top.
+
+Not pause (the button shows it), fullscreen and the window size (you see them), nor anything while a file is loading.
+
+To do this, suji sets `osd-level=0` while it runs. That silences mpv's own messages and its bar, but not the messages of other scripts (`mp.osd_message`) nor `show-text` in `input.conf`. Your value comes back when mpv quits, when suji is turned off and with `messages=no`. If you already have `osd-level=0`, suji leaves it as it is and shows none of these cards nor the controls on a seek: you asked for no messages. If something else changes `osd-level` while suji runs (mpv's `O` key, say), it is yours: mpv's messages come back and suji stops showing its own, until `messages` or `enabled` is turned off and on again.
+
+**Screenshots:** with `osd-level=0` mpv no longer says "Screenshot: …" when it takes one, and it does not tell scripts about it, so suji cannot either. The file is saved as usual. `messages=no` brings mpv's messages back, that one included.
+
+Other scripts can show cards too, see [For script authors](#for-script-authors).
+
 ## Picture in picture
 
 The picture in picture button makes the window small, a quarter of the screen's width, without borders and always on top of the other windows, in the bottom right corner of the screen. Drag it with the mouse anywhere on the video to move it. The controls there are only three: play/pause in the middle, the way back at the top right and the timeline along the bottom edge. They come up when the mouse moves anywhere over the window, not only near the bottom, and hide as usual: when it leaves the window or stays still for a moment. No title, menus, thumbnails or action buttons.
@@ -176,6 +199,8 @@ All options, with their defaults and what they do, are in [`docs/suji.conf`](doc
 | `proximity` | `120` | distance in px where the bar reacts |
 | `scale` | `1` | size, times the system's HiDPI scale and the size chosen in More |
 | `thumbnails` | `yes` | thumbnails on the timeline, made by thumbfast (see [Thumbnails](#thumbnails)) |
+| `messages` | `yes` | suji's own messages instead of mpv's (see [Messages](#messages)) |
+| `message_duration` | `1.5` | seconds a card stays on screen |
 | `debug` | `no` | log to the mpv console |
 
 `script-opts/suji.conf` is read when mpv starts; changes to the file apply the next time mpv is opened. While mpv runs, options can be changed through the `script-opts` property, with a `suji-` prefix, and suji applies them at once:
@@ -228,7 +253,7 @@ The name and arguments of this message are meant to stay as they are, so scripts
 
 ## For script authors
 
-Other scripts can open menus in suji (`open-menu`, `update-menu`, `close-menu`), put their own buttons in the row (`set-button` and `button:name` in `controls`), see which menu is open (`user-data/suji/menu/type`), know how high the controls reach (`user-data/suji/margins`) and tell that suji is loaded. The messages, the JSON of a menu, the icon names and two examples are in [`docs/api.md`](docs/api.md). That API is at 0.x and may still change.
+Other scripts can open menus in suji (`open-menu`, `update-menu`, `close-menu`), put their own buttons in the row (`set-button` and `button:name` in `controls`), show a card at the top (`suji-message <text> [type] [seconds]`), see which menu is open (`user-data/suji/menu/type`), know how high the controls reach (`user-data/suji/margins`) and tell that suji is loaded. The messages, the JSON of a menu, the icon names and two examples are in [`docs/api.md`](docs/api.md). That API is at 0.x and may still change.
 
 ## Requirements
 

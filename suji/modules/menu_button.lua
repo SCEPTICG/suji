@@ -62,9 +62,18 @@ function M.header(title, hint)
     return { title = title, hint = hint, selectable = false, muted = true, italic = true }
 end
 
+-- The name of track t, an entry of track-list with the number id, as the
+-- menus show it: its title, else its language, else "Track N". The
+-- notices (core/osd.lua) use it too.
+function M.track_name(t, id)
+    local title = type(t.title) == "string" and t.title ~= "" and t.title or nil
+    local lang = type(t.lang) == "string" and t.lang ~= "" and t.lang or nil
+    return title or lang or ("Track %d"):format(id)
+end
+
 -- The tracks of one type ("sub", "audio", "video") in track-list, as
--- items that write the id to prop (sid, aid, vid). Title: title, else the
--- language, else "Track N"; hint: the language and the flags.
+-- items that write the id to prop (sid, aid, vid). Title: see track_name;
+-- hint: the language and the flags.
 function M.track_items(list, kind, prop)
     local out = {}
     for _, t in ipairs(type(list) == "table" and list or {}) do
@@ -78,7 +87,7 @@ function M.track_items(list, kind, prop)
             for _, flag in ipairs({ "forced", "default", "external" }) do
                 if t[flag] == true then hint[#hint + 1] = flag end
             end
-            out[#out + 1] = { title = title or lang or ("Track %d"):format(id),
+            out[#out + 1] = { title = M.track_name(t, id),
                               hint = #hint > 0 and table.concat(hint, ", ") or nil,
                               value = { "set", prop, ("%d"):format(id) }, active = t.selected == true }
         end

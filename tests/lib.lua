@@ -115,6 +115,9 @@ function T.fake_mp(props)
         if c[1] == "expand-path" and c[2] == "~~state/" then return mp.state_dir or "" end
         if c[1] == "expand-path" and c[2] == "~~home/" then return mp.home_dir or "" end
     end
+    -- Every mp.osd_message, in order: { text, seconds }.
+    mp.osd = {}
+    function mp.osd_message(t, seconds) mp.osd[#mp.osd + 1] = { t, seconds } end
     mp.messages = {}
     function mp.register_script_message(name, fn) mp.messages[name] = fn end
     -- script-message-to suji name ...

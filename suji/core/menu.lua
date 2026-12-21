@@ -463,7 +463,10 @@ end)
 
 -- Choosing -----------------------------------------------------------------------
 
+-- A choice, with the mouse or the keys, is suji's own doing: no notice of
+-- what it changes (core/osd.lua).
 local function run(m, it)
+    state.own_change = mp.get_time()
     if it.action then
         local ok, err = pcall(it.action)
         if not ok then msg.error(("menu %s: action failed: %s"):format(draw.printable(m.type), draw.printable(err, 300))) end

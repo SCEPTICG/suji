@@ -15,6 +15,10 @@ local M = {
     font = "sans-serif", -- osd-font
     remaining = false,   -- show the remaining time instead of the duration
     pip = false,         -- in picture in picture (core/pip.lua)
+    -- mp.get_time() of the last click, drag, wheel or menu choice on suji,
+    -- or of entering or leaving picture in picture: what changes right
+    -- after it is suji's own doing, with no notice (core/osd.lua).
+    own_change = -math.huge,
 }
 
 -- Set a field. Returns true when the value changed.

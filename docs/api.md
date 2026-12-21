@@ -1,6 +1,6 @@
 # suji for script authors
 
-Other mpv scripts can open menus in suji, put their own buttons in its row and show action buttons above its timeline, with script messages. This page lists what suji understands.
+Other mpv scripts can open menus in suji, put their own buttons in its row, show action buttons above its timeline and show cards with a message at the top, with script messages. This page lists what suji understands.
 
 **The API is at 0.x and may still change.** The message and field names follow the ones uosc uses, so a script written for uosc needs few changes to work with suji too. That is the only link: suji is a separate project, written from scratch, and it understands a small part of what uosc does.
 
@@ -22,6 +22,7 @@ From Lua, `mp.commandv("script-message-to", "suji", ...)`.
 | `set-button` | `<name> <json>` | Creates or changes a button (see [Buttons](#buttons)). |
 | `show-action` | `<id> <json>` | Shows an action button, or changes it (see [Action buttons](#action-buttons)). |
 | `hide-action` | `[id]` | Hides that action button; with no `id`, all of them. |
+| `suji-message` | `<text> [type] [seconds]` | Shows a card with the text at the top of the window (see [Messages](#messages)). |
 | `set-title` | `<series> <episode> [<name>]` | The title, see the README. `<name>`, optional, is the name of the episode: shown in grey after it, on its line. With two arguments, the title is as before. |
 
 `open-menu` and `update-menu` differ in how the change looks: `open-menu` unfolds the menu from its button, `update-menu` swaps the items at once and keeps the scroll, so it suits a menu whose data changes while it is open. An `open-menu` with the type of a menu that a script opened and is still open works like `update-menu`.
@@ -158,6 +159,31 @@ script-message-to suji hide-action [id]
 
 Each `show-action` replaces all the fields of that button: send all of them each time. A `show-action` that changes nothing does not redraw anything. The id follows the rules of a `set-button` name: letters, digits, `_` and `-`, at most 64 of them. suji keeps at most 16 action buttons; a `show-action` for a 17th id is ignored with a warning, and so is one without a text.
 
+## Messages
+
+A card at the top centre of the window with one line of text, the way suji shows the volume or the speed when a key changes them (see the README). For "Saved", "Palette: Warm", "Could not load the file".
+
+```
+script-message-to suji suji-message <text> [type] [seconds]
+```
+
+```lua
+mp.commandv("script-message-to", "suji", "suji-message", "Palette: Warm", "success")
+```
+
+| Argument | |
+| --- | --- |
+| `text` | Required. One line: line breaks and tabs become spaces, control characters show as `?`, and it is cut to 120 characters. A text too wide for the window is cut with "…". |
+| `type` | `info` (the default), `success`, `warn` or `error`: the colour of the stripe on the left of the card, the accent colour for `info`, then green, amber and red. Any other value counts as `info`. |
+| `seconds` | How long it stays, from 0.1 to 60. By default, the user's `message_duration` (1.5). |
+
+- **One card at a time:** a new message replaces the one on screen at once, suji's own cards too. Nothing is queued.
+- **Where:** at the top centre, below the title while the title is on screen and would be covered.
+- **While suji is turned off** (`enabled=no`) or with `messages=no`, suji passes the text to mpv's own OSD (`mp.osd_message`), with the same seconds, so it is never lost. In [picture in picture](#picture-in-picture) nothing is shown.
+- **A message without text** is ignored with a warning.
+
+suji sets `osd-level=0` while `messages=yes` (the default), which silences mpv's messages about properties, but `mp.osd_message` and `show-text` from your script still show as before. A script that already uses them can keep them; `suji-message` only makes them look like the rest of suji.
+
 ## Knowing when a menu is open
 
 suji publishes the type of the open menu, any menu, in the property `user-data/suji/menu/type`, and deletes it when the menu closes, whatever closes it: a choice, Esc, a click outside, `close-menu`, turning suji off. When another menu takes its place, the property takes the new type, without being deleted in between. On a choice, the item's `value` runs first, and then the menu closes and the property is deleted.
@@ -251,7 +277,7 @@ They are suji's own drawings, thin lines on a 24 px grid; some names are the one
 Any script, and any program connected to mpv's IPC, can send these messages, so suji checks everything it gets:
 
 - A JSON text over 1 MiB is not read.
-- Broken JSON, JSON that is not an object (a list, a string...), a `type` that is not a string or is too long, `items` that is not a list and an action button without a `text` are ignored with one warning in the mpv console. Other fields of the wrong type are left out silently (see [The menu](#the-menu)).
+- Broken JSON, JSON that is not an object (a list, a string...), a `type` that is not a string or is too long, `items` that is not a list, an action button without a `text` and a `suji-message` without text are ignored with one warning in the mpv console. Other fields of the wrong type are left out silently (see [The menu](#the-menu)).
 - An item never carries a function: only `value` runs anything.
 - Warnings are limited to 20 every 10 seconds, so a script that sends messages without stopping does not fill the log.
 - Scripts are not kept apart from each other: any of them can replace, update or close a menu another one opened, or change its button or action button, by using the same `type`, name or id.

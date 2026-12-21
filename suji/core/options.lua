@@ -16,6 +16,9 @@ local DEFAULTS = {
                            -- and by the size of the more menu (core/size.lua)
     thumbnails = true,     -- ask thumbfast for thumbnails on the timeline
                            -- (core/thumbnail.lua); no = never talk to it
+    messages = true,       -- suji shows its own messages instead of mpv's
+                           -- (core/osd.lua); no = mpv's, as without suji
+    message_duration = 1.5, -- seconds a notice stays (core/notices.lua)
     debug = false,         -- log sizes and scale to the mpv console
     -- The row everyone sees who installs suji and touches nothing: playback
     -- and the volume on the left, the menus, picture in picture and
@@ -58,7 +61,8 @@ local OLD_ROWS = {
 }
 
 -- Numbers are kept in these ranges; NaN falls back to the default.
-local LIMITS = { hide_delay = { 0, 3600 }, proximity = { 1, 10000 }, scale = { 0.25, 8 } }
+local LIMITS = { hide_delay = { 0, 3600 }, proximity = { 1, 10000 }, scale = { 0.25, 8 },
+                 message_duration = { 0.1, 60 } }
 
 local M = {}
 
