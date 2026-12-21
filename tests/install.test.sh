@@ -94,7 +94,12 @@ suji_fetch() {
 suji_uname() { printf '%s' "${SUJI_TEST_OS:-Linux}"; }
 suji_euid() { printf '%s' "${SUJI_TEST_EUID:-1000}"; }
 suji_apple_languages() { [ -z "${SUJI_TEST_APPLE_LANGS:-}" ] || printf '%b\n' "$SUJI_TEST_APPLE_LANGS"; }
-suji_find_mpv() { printf '%s' "${SUJI_TEST_MPV-/usr/bin/mpv}"; }
+# mpv as the fake brew leaves it once it has "installed" it.
+suji_find_mpv() {
+    if [ -e "$HOME/fake-brew-mpv" ]; then printf '%s' /opt/homebrew/bin/mpv; return; fi
+    printf '%s' "${SUJI_TEST_MPV-/usr/bin/mpv}"
+}
+suji_brew() { printf '%s' "${SUJI_TEST_BREW:-}"; }
 suji_flatpak_mpv() { [ -n "${SUJI_TEST_FLATPAK:-}" ]; }
 suji_snap_mpv() { [ -n "${SUJI_TEST_SNAP:-}" ]; }
 # Where a path really leads cannot be told for paths with SUJI_TEST_NOPHYS in them.
@@ -775,6 +780,51 @@ check '--target: a new folder' test "$rc" = 0 -a -f "$h/custom/mpv/scripts/suji/
 check '--target: no backup for a new folder' is "$(backups "$h/custom/mpv")" 0
 SUJI_TEST_MPV='' run "$h" --yes --action install --target "$h/custom/mpv"
 check 'no mpv: only a warning' test "$rc" = 0 -a -n "$(grep -F 'mpv was not found' "$out")"
+
+# mpv missing: brew offered on macOS (a fake one, which logs its arguments and
+# exits with SUJI_TEST_BREW_RC), how to get mpv said on Linux.
+cat >"$fake/brew" <<'EOF2'
+#!/bin/sh
+printf '%s\n' "$*" >>"$HOME/brew.log"
+[ "${SUJI_TEST_BREW_RC:-0}" != 0 ] || : >"$HOME/fake-brew-mpv"
+exit "${SUJI_TEST_BREW_RC:-0}"
+EOF2
+chmod +x "$fake/brew"
+h=$(newhome brew-yes)
+answers 'y\n1\n'
+SUJI_TEST_OS=Darwin SUJI_TEST_MPV='' SUJI_TEST_BREW="$fake/brew" run "$h" --action install
+check 'no mpv, brew accepted: brew install mpv run' is "$(cat "$h/brew.log" 2>/dev/null)" 'install mpv'
+check 'no mpv, brew accepted: suji installed' test "$rc" = 0 -a -f "$h/.config/mpv/scripts/suji/main.lua"
+check 'no mpv, brew accepted: the new mpv found' grep -qx 'mpv_path=/opt/homebrew/bin/mpv' "$h/.config/mpv/script-opts/thumbfast.conf"
+check 'no mpv, brew accepted: no help' hasnt "$out" 'download mpv.app'
+h=$(newhome brew-no)
+answers 'n\n0\n'
+SUJI_TEST_OS=Darwin SUJI_TEST_MPV='' SUJI_TEST_BREW="$fake/brew" run "$h" --action install
+check 'no mpv, brew turned down: asked, not run' test -n "$(grep -F 'Install mpv with Homebrew now' "$out")" -a ! -e "$h/brew.log"
+check 'no mpv, brew turned down: how to get mpv' has "$out" 'download mpv.app'
+check 'no mpv, brew turned down: the folders still offered' test "$rc" = 0 -a -n "$(grep -F Cancelled "$out")"
+h=$(newhome brew-fail)
+answers 'y\n0\n'
+SUJI_TEST_OS=Darwin SUJI_TEST_MPV='' SUJI_TEST_BREW="$fake/brew" SUJI_TEST_BREW_RC=3 run "$h" --action install
+check 'no mpv, brew fails: its code said' test -n "$(grep -F 'brew finished with code 3.' "$out")" -a "$(cat "$h/brew.log" 2>/dev/null)" = 'install mpv'
+check 'no mpv, brew fails: how to get mpv' test "$rc" = 0 -a -n "$(grep -F 'download mpv.app' "$out")"
+h=$(newhome brew-none)
+answers '0\n'
+SUJI_TEST_OS=Darwin SUJI_TEST_MPV='' run "$h" --action install
+check 'no mpv, no brew: not offered, how to get mpv' test -z "$(grep -F 'Homebrew now' "$out")" -a -n "$(grep -F 'download mpv.app' "$out")"
+no_answers
+h=$(newhome brew-yes-flag)
+SUJI_TEST_OS=Darwin SUJI_TEST_MPV='' SUJI_TEST_BREW="$fake/brew" run "$h" --yes --action install
+check 'no mpv, --yes: brew not run, nothing more said' test "$rc" = 0 -a ! -e "$h/brew.log" -a -z "$(grep -F -e 'Homebrew now' -e 'download mpv.app' "$out")"
+check 'no mpv, --yes: suji installed as before' test -f "$h/.config/mpv/scripts/suji/main.lua"
+h=$(newhome linux-help)
+answers '0\n'
+SUJI_TEST_MPV='' SUJI_TEST_BREW="$fake/brew" run "$h" --action install
+check 'no mpv on Linux: the package managers and the link' test -n "$(grep -F 'sudo apt install mpv' "$out")" -a -n "$(grep -F 'More ways: https://mpv.io/installation/' "$out")"
+check 'no mpv on Linux: brew never offered' test -z "$(grep -F 'Homebrew now' "$out")" -a ! -e "$h/brew.log"
+no_answers
+SUJI_TEST_MPV='' run "$h" --yes --action install
+check 'no mpv on Linux, --yes: no help, as before' test "$rc" = 0 -a -z "$(grep -F 'sudo apt' "$out")"
 
 h=$(newhome nothing)
 run "$h" --yes --action uninstall

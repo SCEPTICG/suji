@@ -161,6 +161,10 @@ suji_text_en() {
         readonly_warn) s='Cannot write to %s.' ;;
         readonly_skip) s='Skipping %s.' ;;
         none_found) s='mpv was not found. Install it first: https://mpv.io/installation/' ;;
+        brew_offer) s='Install mpv with Homebrew now ("brew install mpv")?' ;;
+        brew_failed) s='brew finished with code %s.' ;;
+        none_mac_help) s='Install mpv with Homebrew (https://brew.sh): "brew install mpv"; or download mpv.app (https://mpv.io/installation/) into Applications. Then run this installer again.' ;;
+        none_linux_help) s='Install mpv with your distribution'"'"'s package manager and run this installer again, for example:\n  Debian, Ubuntu, Mint: sudo apt install mpv\n  Fedora: sudo dnf install mpv\n  Arch, Manjaro: sudo pacman -S mpv\n  openSUSE: sudo zypper install mpv\nMore ways: https://mpv.io/installation/' ;;
         yes_no_default_yes) s=' [Y/n] ' ;;
         yes_no_default_no) s=' [y/N] ' ;;
         backup_done) s='Backup: %s' ;;
@@ -254,6 +258,10 @@ suji_text_es() {
         readonly_warn) s='No se puede escribir en %s.' ;;
         readonly_skip) s='Se omite %s.' ;;
         none_found) s='No se ha encontrado mpv. Instálalo primero: https://mpv.io/installation/' ;;
+        brew_offer) s='¿Instalar ahora mpv con Homebrew ("brew install mpv")?' ;;
+        brew_failed) s='brew ha terminado con el código %s.' ;;
+        none_mac_help) s='Instala mpv con Homebrew (https://brew.sh): "brew install mpv"; o descarga mpv.app (https://mpv.io/installation/) en Aplicaciones. Después vuelve a ejecutar este instalador.' ;;
+        none_linux_help) s='Instala mpv con el gestor de paquetes de tu distribución y vuelve a ejecutar este instalador, por ejemplo:\n  Debian, Ubuntu, Mint: sudo apt install mpv\n  Fedora: sudo dnf install mpv\n  Arch, Manjaro: sudo pacman -S mpv\n  openSUSE: sudo zypper install mpv\nMás formas: https://mpv.io/installation/' ;;
         yes_no_default_yes) s=' [S/n] ' ;;
         yes_no_default_no) s=' [s/N] ' ;;
         backup_done) s='Copia de seguridad: %s' ;;
@@ -1313,6 +1321,34 @@ suji_find_mpv() {
     fi
 }
 
+# Path of Homebrew's brew, or nothing.
+suji_brew() {
+    local b
+    for b in "$(command -v brew 2>/dev/null)" /opt/homebrew/bin/brew /usr/local/bin/brew; do
+        [ -n "$b" ] && [ -x "$b" ] && { printf '%s' "$b"; return; }
+    done
+}
+
+# mpv missing, with questions: on macOS offer Homebrew and look for mpv again
+# (MPV_EXE), otherwise say how to get it. Without questions nothing is done.
+offer_mpv() {
+    local brew code
+    [ "$NONINTERACTIVE" = 1 ] && return 0
+    if [ "$OS" = Darwin ]; then
+        brew=$(suji_brew)
+        if [ -n "$brew" ] && confirm "$(T brew_offer)" yes; then
+            "$brew" install mpv </dev/null
+            code=$?
+            [ "$code" = 0 ] || warn "$(T brew_failed "$code")"
+            MPV_EXE=$(suji_find_mpv)
+            [ -z "$MPV_EXE" ] || return 0
+        fi
+        warn "$(T none_mac_help)"
+    else
+        warn "$(T none_linux_help)"
+    fi
+}
+
 # Candidates: C_KIND (mpv, flatpak, snap, folder), C_DIR and C_EXE.
 add_candidate() {
     local dir i=0
@@ -2128,6 +2164,7 @@ main() {
     MPV_EXE=$(suji_find_mpv)
     if [ "$action" = install ] && [ -z "$MPV_EXE" ] && { [ "$OS" = Darwin ] || ! { suji_flatpak_mpv || suji_snap_mpv; }; }; then
         warn "$(T none_found)"
+        offer_mpv
     fi
     find_candidates
     if ! choose_targets "$action"; then

@@ -221,6 +221,9 @@ $script:SujiStringsEn = @{
     readonly_portable    = 'Careful: while {0} exists, this player only reads that folder and will not see suji in {1}.'
     readonly_skip        = 'Skipping {0}.'
     none_found           = 'No mpv player was found (mpv, mpv.net or AnimeJaNai). Install one first (https://mpv.io/installation/), or type its config folder with O.'
+    winget_confirm       = 'Install mpv.net with winget now ("winget install --id mpv.net -e", which accepts the winget source and package agreements)?'
+    winget_failed        = 'winget finished with code {0}.'
+    winget_error         = 'Could not run winget: {0}'
     yes_no_default_yes   = ' [Y/n] '
     yes_no_default_no    = ' [y/N] '
     backup_done          = 'Backup: {0}'
@@ -310,6 +313,9 @@ $script:SujiStringsEs = @{
     readonly_portable    = 'Ojo: mientras exista {0}, este reproductor solo lee esa carpeta y no ver\u00e1 suji en {1}.'
     readonly_skip        = 'Se omite {0}.'
     none_found           = 'No se ha encontrado ning\u00fan reproductor de mpv (mpv, mpv.net o AnimeJaNai). Instala uno antes (https://mpv.io/installation/) o escribe su carpeta de configuraci\u00f3n con O.'
+    winget_confirm       = '\u00bfInstalar ahora mpv.net con winget ("winget install --id mpv.net -e", que acepta los acuerdos del origen y del paquete de winget)?'
+    winget_failed        = 'winget ha terminado con el c\u00f3digo {0}.'
+    winget_error         = 'No se ha podido ejecutar winget: {0}'
     yes_no_default_yes   = ' [S/n] '
     yes_no_default_no    = ' [s/N] '
     backup_done          = 'Copia de seguridad: {0}'
@@ -2366,6 +2372,35 @@ function Read-SujiFolder {
     }
 }
 
+# Runs winget. Its output goes to the screen, never into the caller's return
+# value. Returns winget's exit code (-1 when it could not be started).
+function Invoke-SujiWinget {
+    param([string]$Exe)
+    $wingetArgs = @('install', '--id', 'mpv.net', '-e', '--accept-source-agreements', '--accept-package-agreements')
+    try {
+        & $Exe @wingetArgs | ForEach-Object { Write-SujiInfo ([string]$_) }
+        return [int]$LASTEXITCODE
+    }
+    catch {
+        Write-SujiWarn (T 'winget_error' @($_.Exception.Message))
+        return -1
+    }
+}
+
+# No player found: with winget, offer to install mpv.net and look again.
+# Returns what is found then (empty when nothing).
+function Install-SujiMpvNet {
+    param([hashtable]$Env)
+    $winget = & $Env.FindCommand 'winget'
+    if ([string]::IsNullOrEmpty($winget)) { return @() }
+    if (-not (Confirm-Suji -Question (T 'winget_confirm') -Default $true)) { return @() }
+    $code = Invoke-SujiWinget -Exe $winget
+    if ($code -ne 0) { Write-SujiWarn (T 'winget_failed' @($code)) }
+    $found = @(Find-SujiPlayers -Env $Env)
+    if ($found.Count -eq 0) { Write-SujiWarn (T 'none_found') }
+    return $found
+}
+
 # Checks write access and offers the user folder when a portable one is read-only.
 function Resolve-SujiWritable {
     param([hashtable]$Env, $Candidate)
@@ -2421,7 +2456,12 @@ function Select-SujiTargets {
         }
         else {
             if ($list.Count -eq 0) {
-                if ($Mode -eq 'uninstall') { Write-SujiWarn (T 'nothing_to_uninstall') } else { Write-SujiWarn (T 'none_found') }
+                if ($Mode -eq 'uninstall') { Write-SujiWarn (T 'nothing_to_uninstall') }
+                else {
+                    Write-SujiWarn (T 'none_found')
+                    $all = @(Install-SujiMpvNet -Env $Env)
+                    $list = $all
+                }
             }
             # Those that cannot be chosen go after the others.
             $list = @(@($list | Where-Object { -not $_.Hikari }) + @($list | Where-Object { $_.Hikari }))

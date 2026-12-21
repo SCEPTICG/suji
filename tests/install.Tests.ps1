@@ -1318,6 +1318,102 @@ Test-Case 'yes/no: when the menu cannot be drawn, the question is not asked twic
     finally { Reset-FakeConsole }
 }
 
+# A fake winget: a script that logs its arguments, says something (that must
+# not end up in what the installer returns), may put mpv.net where winget
+# does, and exits with Code.
+function New-FakeWinget {
+    param([string]$Dir, [hashtable]$Env, [int]$Code, [bool]$Installs)
+    $log = P @($Dir, 'winget.log')
+    $exe = ''
+    if ($Installs) { $exe = P @($Env.LocalAppData, 'Programs', 'mpv.net', 'mpvnet.exe') }
+    $path = P @($Dir, 'winget.ps1')
+    $body = @(
+        ('[System.IO.File]::AppendAllText(''{0}'', [string]::Join('' '', $args) + "`n")' -f $log.Replace("'", "''")),
+        'Write-Output ''Found mpv.net [mpv.net]''',
+        ('$exe = ''{0}''' -f $exe.Replace("'", "''")),
+        'if ($exe) { New-Item -ItemType Directory -Path (Split-Path -Path $exe -Parent) -Force | Out-Null; [System.IO.File]::WriteAllText($exe, ''x'') }',
+        ('exit {0}' -f $Code)
+    )
+    Set-TestFile $path ([string]::Join("`n", $body))
+    $Env.FindCommand = [scriptblock]::Create("param([string]`$Name) if (`$Name -eq 'winget') { return '" + $path.Replace("'", "''") + "' } return `$null")
+    return $log
+}
+
+Test-Case 'no player: winget offered and accepted, mpv.net found and chosen' {
+    $d = New-TestDir 'winget-yes'
+    $fake = New-FakeEnv $d
+    $log = New-FakeWinget -Dir $d -Env $fake -Code 0 -Installs $true
+    $script:NonInteractive = $false
+    # Install mpv.net? (default yes), then the folder found.
+    foreach ($a in @('', '1')) { $script:Answers.Enqueue($a) }
+    $script:Result = $null
+    $shown = Get-ShownText { $script:Result = Select-SujiTargets -Env $fake -Mode 'install' -Paths @() }
+    Assert-True ($script:Prompts[0].StartsWith((T 'winget_confirm'))) ('asked first; prompts: ' + [string]::Join('|', $script:Prompts))
+    Assert-Equal (Get-TestText $log) "install --id mpv.net -e --accept-source-agreements --accept-package-agreements`n" 'winget arguments'
+    Assert-True $script:Result.Ok 'ok'
+    Assert-Equal @($script:Result.Targets).Count 1 'only the folder found: winget output not in it'
+    Assert-Equal $script:Result.Targets[0].Kind 'mpv.net' 'mpv.net'
+    Assert-Equal $script:Result.Targets[0].ConfigDir (P @($fake.AppData, 'mpv.net')) 'its config folder'
+    Assert-True ($shown.Contains('Found mpv.net [mpv.net]')) ('winget output on screen; shown: ' + $shown)
+    Assert-Equal $script:Answers.Count 0 'both answers used'
+}
+
+Test-Case 'no player: winget turned down, nothing run, the folder can still be typed' {
+    $d = New-TestDir 'winget-no'
+    $fake = New-FakeEnv $d
+    $log = New-FakeWinget -Dir $d -Env $fake -Code 0 -Installs $true
+    $cfg = P @($d, 'mine', 'mpv')
+    New-Item -ItemType Directory -Path $cfg -Force | Out-Null
+    Set-TestFile (P @($cfg, 'mpv.conf')) "volume=50`n"
+    $script:NonInteractive = $false
+    foreach ($a in @('n', 'O', $cfg)) { $script:Answers.Enqueue($a) }
+    $r = Select-SujiTargets -Env $fake -Mode 'install' -Paths @()
+    Assert-True (-not (Test-Exists $log)) 'winget not run'
+    Assert-Equal @($r.Targets).Count 1 'the typed folder'
+    Assert-Equal $r.Targets[0].ConfigDir $cfg 'that folder'
+    Assert-Equal $script:Answers.Count 0 'all answers used'
+}
+
+Test-Case 'no player: winget fails, its code said, nothing found' {
+    $d = New-TestDir 'winget-fail'
+    $fake = New-FakeEnv $d
+    $log = New-FakeWinget -Dir $d -Env $fake -Code 5 -Installs $false
+    $script:NonInteractive = $false
+    foreach ($a in @('y', '0')) { $script:Answers.Enqueue($a) }
+    $said = New-Object System.Collections.Generic.List[string]
+    function Write-SujiWarn { param([string]$Message) $said.Add($Message) }
+    $r = Select-SujiTargets -Env $fake -Mode 'install' -Paths @()
+    Assert-True (Test-Exists $log) 'winget run'
+    Assert-True ($said.Contains((T 'winget_failed' @(5)))) ('the code; said: ' + [string]::Join('|', $said))
+    Assert-Equal @($said | Where-Object { $_ -eq (T 'none_found') }).Count 2 'nothing found, before and after'
+    Assert-True $r.Ok 'ok'
+    Assert-Equal @($r.Targets).Count 0 'nothing chosen'
+    Assert-Equal $script:Answers.Count 0 'both answers used'
+}
+
+Test-Case 'no player: without winget nothing is offered' {
+    $d = New-TestDir 'winget-none'
+    $fake = New-FakeEnv $d
+    $script:NonInteractive = $false
+    $script:Answers.Enqueue('0')
+    $r = Select-SujiTargets -Env $fake -Mode 'install' -Paths @()
+    Assert-Equal ([string]::Join('|', $script:Prompts)) (T 'select_prompt') 'only the folder question'
+    Assert-Equal @($r.Targets).Count 0 'nothing chosen'
+}
+
+Test-Case 'no player: with -Yes winget is never run' {
+    $d = New-TestDir 'winget-yes-flag'
+    $fake = New-FakeEnv $d
+    $log = New-FakeWinget -Dir $d -Env $fake -Code 0 -Installs $true
+    $said = New-Object System.Collections.Generic.List[string]
+    function Write-SujiError { param([string]$Message) $said.Add($Message) }
+    $r = Select-SujiTargets -Env $fake -Mode 'install' -Paths @()
+    Assert-True (-not $r.Ok) 'nothing to work on'
+    Assert-True (-not (Test-Exists $log)) 'winget not run'
+    Assert-Equal ([string]::Join('|', $said)) (T 'none_found') 'as before'
+    Assert-Equal $script:Prompts.Count 0 'nothing asked'
+}
+
 Test-Case 'main: with -Yes a folder with hikari is left out of the choice' {
     $d = New-TestDir 'main-yes-hikari'
     $fake = New-FakeEnv $d
