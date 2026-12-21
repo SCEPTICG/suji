@@ -1330,7 +1330,7 @@ function New-FakeWinget {
     $body = @(
         ('[System.IO.File]::AppendAllText(''{0}'', [string]::Join('' '', $args) + "`n")' -f $log.Replace("'", "''")),
         'Write-Output ''Found mpv.net [mpv.net]''',
-        'Write-Output ("Progress`r`e[2Kdone")',
+        'Write-Output ("Progress`r" + [char]27 + "[2Kdone")',
         ('$exe = ''{0}''' -f $exe.Replace("'", "''")),
         'if ($exe) { New-Item -ItemType Directory -Path (Split-Path -Path $exe -Parent) -Force | Out-Null; [System.IO.File]::WriteAllText($exe, ''x'') }',
         ('exit {0}' -f $Code)

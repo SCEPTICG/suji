@@ -22,7 +22,7 @@ On **macOS and Linux**, open a terminal and run:
 curl -fsSL https://github.com/SCEPTICG/suji/releases/latest/download/suji.sh | bash
 ```
 
-The installer asks whether to install (or update) or uninstall, then lists the players it finds with their configuration folders (mpv, mpv.net and AnimeJaNai on Windows; mpv from Homebrew or mpv.app on macOS; mpv from a package on Linux) and works on the ones you choose. Its messages are in Spanish when the system is, in English otherwise. It needs no administrator rights and refuses to run with them (or with `sudo`). Run the same line again to update.
+The installer asks whether to install (or update) or uninstall, then lists the players it finds with their configuration folders (mpv, mpv.net and AnimeJaNai on Windows; mpv from Homebrew or mpv.app on macOS; mpv from a package on Linux) and works on the ones you choose. Its messages are in Spanish when the system is, in English otherwise. If it finds no player, it offers to install mpv.net with winget on Windows or mpv with Homebrew on macOS; on Linux it says how to install mpv. It needs no administrator rights and refuses to run with them (or with `sudo`). Run the same line again to update.
 
 mpv from **Flatpak or Snap** is not supported by the installer: it leaves those folders alone. Install suji there [by hand](#by-hand).
 

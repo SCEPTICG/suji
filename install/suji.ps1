@@ -222,7 +222,7 @@ $script:SujiStringsEn = @{
     readonly_skip        = 'Skipping {0}.'
     none_found           = 'No mpv player was found (mpv, mpv.net or AnimeJaNai). Install one first (https://mpv.io/installation/), or type its config folder with O.'
     none_found_winget    = 'No mpv player was found (mpv, mpv.net or AnimeJaNai).'
-    winget_confirm       = 'Install mpv.net with winget now ("winget install --id mpv.net -e", which accepts the winget source and package agreements)?'
+    winget_confirm       = 'Install mpv.net with winget now ("winget install --id mpv.net -e --source winget", which accepts the winget source and package agreements)?'
     winget_failed        = 'winget finished with code {0}.'
     winget_error         = 'Could not run winget: {0}'
     yes_no_default_yes   = ' [Y/n] '
@@ -315,7 +315,7 @@ $script:SujiStringsEs = @{
     readonly_skip        = 'Se omite {0}.'
     none_found           = 'No se ha encontrado ning\u00fan reproductor de mpv (mpv, mpv.net o AnimeJaNai). Instala uno antes (https://mpv.io/installation/) o escribe su carpeta de configuraci\u00f3n con O.'
     none_found_winget    = 'No se ha encontrado ning\u00fan reproductor de mpv (mpv, mpv.net o AnimeJaNai).'
-    winget_confirm       = '\u00bfInstalar ahora mpv.net con winget ("winget install --id mpv.net -e", que acepta los acuerdos del origen y del paquete de winget)?'
+    winget_confirm       = '\u00bfInstalar ahora mpv.net con winget ("winget install --id mpv.net -e --source winget", que acepta los acuerdos del origen y del paquete de winget)?'
     winget_failed        = 'winget ha terminado con el c\u00f3digo {0}.'
     winget_error         = 'No se ha podido ejecutar winget: {0}'
     yes_no_default_yes   = ' [S/n] '
@@ -2383,7 +2383,7 @@ function Invoke-SujiWinget {
     param([string]$Exe)
     $wingetArgs = @('install', '--id', 'mpv.net', '-e', '--source', 'winget', '--accept-source-agreements', '--accept-package-agreements')
     try {
-        # Without control characters but tabs (see T).
+        # Control characters are taken out, all but the tab.
         & $Exe @wingetArgs | ForEach-Object { Write-SujiInfo ([regex]::Replace([string]$_, '[\p{Cc}-[\t]]', '')) }
         return [int]$LASTEXITCODE
     }
