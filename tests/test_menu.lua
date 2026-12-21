@@ -819,7 +819,7 @@ mp.props["edition-list"] = { { id = 0, title = "Cut" }, { id = 1 } }
 mp.props["current-edition"] = 1
 open("more")
 p = painted()
-T.check(p:find("}Video", 1, true) and p:find("}Main", 1, true) and p:find("}Undetermined", 1, true), "video tracks with a header")
+T.check(p:find("}Video", 1, true) and p:find("}Main", 1, true) and p:find("}Track 2", 1, true), "video tracks with a header")
 T.check(p:find("}Editions", 1, true) and p:find("}Cut", 1, true) and p:find("}Edition 2", 1, true), "editions")
 T.eq(count(p, "}restarts"), 2, "an edition says it restarts")
 T.check(not p:find("}Speed", 1, true) and not p:find("\195\151", 1, true), "no speeds: they have their own button")

@@ -70,7 +70,7 @@ end
 -- (core/flags.lua) or nil; nil and nil when the track has none.
 function M.track_language(t)
     local lang = type(t.lang) == "string" and t.lang ~= "" and t.lang or nil
-    if not lang then return nil, nil end
+    if not lang or languages.none(lang) then return nil, nil end
     local known = languages.lookup(lang)
     if not known then return lang, nil end
     return known.name, known.flag

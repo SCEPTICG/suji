@@ -43,9 +43,25 @@ for code, f in pairs({ en = "gb", pt = "pt", es = "es", fr = "fr", de = "de", ja
                        ar = "sa" }) do
     T.eq(flag(code), f, "flag of " .. code)
 end
-for _, code in ipairs({ "la", "eo", "und", "mul", "zxx", "ca" }) do
+for _, code in ipairs({ "la", "eo", "ca", "eu", "gl" }) do
     T.check(name(code) ~= nil, code .. " has a name")
     T.eq(flag(code), nil, code .. " has no flag")
+end
+-- No language to name.
+for _, code in ipairs({ "und", "UND", "mul", "zxx", "mis", "und-419" }) do
+    T.check(languages.none(code), code .. ": no language")
+    T.eq(languages.lookup(code), nil, code .. ": neither name nor flag")
+end
+for _, code in ipairs({ "es", "xyz", "", "undx" }) do
+    T.check(not languages.none(code), code .. ": not the no-language codes")
+end
+T.check(not languages.none(nil), "nil: not the no-language codes")
+-- Withdrawn codes and the Chinese languages of ISO 639-3.
+for code, want in pairs({ iw = { "Hebrew", "il" }, ["in"] = { "Indonesian", "id" }, scc = { "Serbian", "rs" },
+                          scr = { "Croatian", "hr" }, cmn = { "Chinese (Mandarin)", "cn" },
+                          yue = { "Chinese (Cantonese)", "cn" }, IW = { "Hebrew", "il" } }) do
+    T.eq(name(code), want[1], "name of " .. code)
+    T.eq(flag(code), want[2], "flag of " .. code)
 end
 -- Garbage.
 for _, code in ipairs({ "", "x", "abcd", "e1", "es-", "-es", "es--419", "es 419", "es.419", "\195\169s",
@@ -82,6 +98,19 @@ for _, f in ipairs(flags.codes()) do
     local faded = flags.ass(f, 100, 50, 30, 0.5)
     T.check(not faded:find("\\1a&H00&", 1, true), f .. ": fades with the menu")
 end
+-- Mexico is not Italy: a brown dot in the middle.
+local brown = "\\1c&H2B5A8C&"
+T.check(flags.ass("mx", 0, 10, 30, 1):find(brown, 1, true) ~= nil, "Mexico: a brown dot")
+T.check(not flags.ass("it", 0, 10, 30, 1):find(brown, 1, true), "Italy: no dot")
+-- Greece: the arm of the cross in line with the white stripe beside it
+-- (at 30 wide the grid is the pixel; \p3 counts quarters).
+local gr = flags.ass("gr", 0, 10, 30, 1)
+T.check(gr:find("&HFFFFFF&\\1a&H00&\\p3}m 0 16 l 120 16 l 120 32 l 0 32{", 1, true) ~= nil,
+    "Greece: the second stripe is white, from 4 to 8")
+T.check(gr:find("&HFFFFFF&\\1a&H00&\\p3}m 0 16 l 48 16 l 48 32 l 0 32{", 1, true) ~= nil,
+    "Greece: the arm of the cross from 4 to 8, inside the canton")
+T.check(gr:find("&HFFFFFF&\\1a&H00&\\p3}m 16 0 l 32 0 l 32 48 l 16 48{", 1, true) ~= nil,
+    "Greece: the upright as wide, inside the canton")
 
 -- Tracks in the menus ---------------------------------------------------------------
 local function items(list, script_opts)
@@ -112,8 +141,15 @@ T.eq(it[4].title, "xx-weird", "an unknown code: as it is")
 T.eq(it[4].left, nil, "an unknown code: no flag")
 T.eq(it[5].title, "Track 5", "neither title nor language: Track N")
 T.eq(it[5].left, nil, "no language: no flag")
-T.eq(it[6].hint, "Undetermined", "und: its name")
+T.eq(it[6].title, "Mono", "und with a title: the title")
+T.eq(it[6].hint, nil, "und: not in the hint")
 T.eq(it[6].left, nil, "und: no flag")
+for i, code in ipairs({ "und", "zxx", "mul", "mis" }) do
+    local one = items({ { type = "audio", id = 3, lang = code, default = i == 1 } })[1]
+    T.eq(one.title, "Track 3", code .. " without a title: Track N")
+    T.eq(one.left, nil, code .. " without a title: no flag")
+    T.eq(one.hint, i == 1 and "default" or nil, code .. " without a title: not in the hint")
+end
 it = items(list, { track_flags = false })
 T.eq(it[1].title, "Japanese", "track_flags=no: the name still")
 T.eq(it[1].left, nil, "track_flags=no: no flag")

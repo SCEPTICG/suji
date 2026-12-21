@@ -7,8 +7,9 @@
 -- script or a region ("es-419", "pt-BR", "zh-Hant", "zh-Hant-TW"), with
 -- "-" or "_", in any case. A known region or script can change the name
 -- and the flag (REGIONS); any other is left out, and the language keeps
--- its own. A language without a clear country (Latin, Esperanto, und,
--- mul...) has no flag; an unknown code, neither name nor flag.
+-- its own. A language without a clear country (Latin, Esperanto...) has
+-- no flag; an unknown code, neither name nor flag. The codes that say
+-- there is no language to name (und, mul, zxx, mis) are M.none.
 
 local M = {}
 
@@ -37,9 +38,14 @@ local LANGS = {
     te = { "Telugu", "in" },
     -- No country of their own, or none clear: no flag.
     ca = { "Catalan" }, eu = { "Basque" }, gl = { "Galician" }, la = { "Latin" },
-    eo = { "Esperanto" }, und = { "Undetermined" }, mul = { "Multiple languages" },
-    zxx = { "No linguistic content" }, mis = { "Uncoded language" },
+    eo = { "Esperanto" },
+    -- ISO 639-3, for the Chinese languages that files tag on their own.
+    cmn = { "Chinese (Mandarin)", "cn" }, yue = { "Chinese (Cantonese)", "cn" },
 }
+
+-- Undetermined, multiple languages, no linguistic content, uncoded: no
+-- language to name, so a track with one is named as one without.
+local NONE = { und = true, mul = true, zxx = true, mis = true }
 
 -- ISO 639-2/B and /T codes of LANGS -> its key.
 local ALIASES = {
@@ -51,6 +57,8 @@ local ALIASES = {
     ukr = "uk", bul = "bg", hrv = "hr", srp = "sr", slv = "sl", est = "et", lav = "lv", lit = "lt",
     ice = "is", isl = "is", gle = "ga", per = "fa", fas = "fa", ben = "bn", tgl = "tl", urd = "ur",
     tam = "ta", tel = "te", cat = "ca", baq = "eu", eus = "eu", glg = "gl", lat = "la", epo = "eo",
+    -- Codes withdrawn from the standards that old files still carry.
+    iw = "he", ["in"] = "id", scc = "sr", scr = "hr",
 }
 
 -- key-script or key-region -> { name, flag or nil }.
@@ -92,6 +100,12 @@ function M.lookup(code)
         if r then return { name = r[1], flag = r[2] } end
     end
     return { name = LANGS[base][1], flag = LANGS[base][2] }
+end
+
+-- Whether code says there is no language (und, mul, zxx, mis).
+function M.none(code)
+    local base = M.parse(code)
+    return base ~= nil and NONE[base] == true
 end
 
 -- Every flag the tables name (for the tests: each one must be drawn).

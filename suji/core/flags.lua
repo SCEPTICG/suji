@@ -1,8 +1,9 @@
 -- Small flags for the languages of tracks (core/languages.lua), drawn with
 -- ASS vectors like the icons: no images, no fonts. Each one is simplified
 -- to read at the size of text: no coats of arms, no writing and no fine
--- detail (the stars of the United States, the emblems of Mexico, Spain
--- and Saudi Arabia are left out). All of them are 3:2, on a grid 30 wide
+-- detail (the stars of the United States and the emblems of Spain and
+-- Saudi Arabia are left out; Mexico's eagle is a brown dot, so it does
+-- not read as Italy). All of them are 3:2, on a grid 30 wide
 -- and 20 high, and get a thin dark frame, so white stripes read on a
 -- light background too. No state and no mpv dependencies.
 
@@ -109,7 +110,7 @@ local FLAGS = {
     us = join(stripes(7, "b22234", WHITE), R(0, 0, 13, H * 4 / 7, "3c3b6e")),
     jp = join(R(0, 0, W, H, WHITE), C(15, 10, 6, "bc002d")),
     es = join(R(0, 0, W, 5, "aa151b"), R(0, 5, W, 15, "f1bf00"), R(0, 15, W, H, "aa151b")),
-    mx = v("006847", WHITE, "ce1126"),
+    mx = join(v("006847", WHITE, "ce1126"), C(15, 10, 1.5, "8c5a2b")),
     pt = join(R(0, 0, 12, H, "046a38"), R(12, 0, W, H, "da291c"), C(12, 10, 3.6, "ffe900"), C(12, 10, 2.2, WHITE)),
     br = join(R(0, 0, W, H, "009c3b"), P({ 3, 10, 15, 2.2, 27, 10, 15, 17.8 }, "ffdf00"), C(15, 10, 4.5, "002776")),
     fr = v("002654", WHITE, "ce1126"),
@@ -146,7 +147,7 @@ local FLAGS = {
     hu = h("ce2939", WHITE, "477050"),
     ro = v("002b7f", "fcd116", "ce1126"),
     bg = h(WHITE, "00966e", "d62612"),
-    gr = join(stripes(5, "0d5eaf", WHITE), R(0, 0, 12, 12, "0d5eaf"), R(4.8, 0, 7.2, 12, WHITE), R(0, 4.8, 12, 7.2, WHITE)),
+    gr = join(stripes(5, "0d5eaf", WHITE), R(0, 0, 12, 12, "0d5eaf"), R(4, 0, 8, 12, WHITE), R(0, 4, 12, 8, WHITE)),
     il = join(R(0, 0, W, H, WHITE), R(0, 2, W, 5, "0038b8"), R(0, 15, W, 18, "0038b8"),
         triangle(15, 10, 4.4, true, "0038b8"), triangle(15, 10, 4.4, false, "0038b8"),
         triangle(15, 10, 3.2, true, WHITE), triangle(15, 10, 3.2, false, WHITE)),
