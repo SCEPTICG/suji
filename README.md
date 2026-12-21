@@ -122,13 +122,16 @@ The cards cover what mpv's default keys change and mpv would report:
 - the chapter, after a seek with a key (not while playing into the next one);
 - looping the file and the A-B loop;
 - contrast, brightness, gamma and saturation; zoom, pan, panscan and the aspect ratio;
-- deband, deinterlace, the subtitle style override, the use of video data by ASS subtitles and staying on top.
+- the video's rotation, scale and alignment (the keys of the numeric keypad);
+- deband, deinterlace, hardware decoding, the subtitle style override, the use of video data by ASS subtitles and staying on top.
 
-Not pause (the button shows it), fullscreen and the window size (you see them), nor anything while a file is loading.
+Not pause (the button shows it), fullscreen and the window size (you see them), the edition (choosing one reloads the file), nor anything while a file is loading.
+
+Changes made by other scripts count too: a script that sets one of these properties (with `mp.set_property`, say) gets a card, even where mpv itself would have said nothing, and a seek made by a script (skipping an opening by itself, for example) brings the controls up, as mpv's bar would come up.
 
 To do this, suji sets `osd-level=0` while it runs. That silences mpv's own messages and its bar, but not the messages of other scripts (`mp.osd_message`) nor `show-text` in `input.conf`. Your value comes back when mpv quits, when suji is turned off and with `messages=no`. If you already have `osd-level=0`, suji leaves it as it is and shows none of these cards nor the controls on a seek: you asked for no messages. If something else changes `osd-level` while suji runs (mpv's `O` key, say), it is yours: mpv's messages come back and suji stops showing its own, until `messages` or `enabled` is turned off and on again.
 
-**Screenshots:** with `osd-level=0` mpv no longer says "Screenshot: …" when it takes one, and it does not tell scripts about it, so suji cannot either. The file is saved as usual. `messages=no` brings mpv's messages back, that one included.
+**What is lost:** with `osd-level=0` mpv no longer says "Screenshot: …" when it takes one, and it does not tell scripts about it, so suji cannot either; the file is saved as usual. The same goes for `show-progress` (the `o` and `P` keys), which shows nothing, and for `osd-playing-msg`, if you set one. `messages=no` brings mpv's messages back, those included.
 
 Other scripts can show cards too, see [For script authors](#for-script-authors).
 

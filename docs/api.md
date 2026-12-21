@@ -22,7 +22,7 @@ From Lua, `mp.commandv("script-message-to", "suji", ...)`.
 | `set-button` | `<name> <json>` | Creates or changes a button (see [Buttons](#buttons)). |
 | `show-action` | `<id> <json>` | Shows an action button, or changes it (see [Action buttons](#action-buttons)). |
 | `hide-action` | `[id]` | Hides that action button; with no `id`, all of them. |
-| `suji-message` | `<text> [type] [seconds]` | Shows a card with the text at the top of the window (see [Messages](#messages)). |
+| `suji-message` | `<text> [type] [seconds]` | Shows a card with the text at the top of the window (see [suji-message](#suji-message)). |
 | `set-title` | `<series> <episode> [<name>]` | The title, see the README. `<name>`, optional, is the name of the episode: shown in grey after it, on its line. With two arguments, the title is as before. |
 
 `open-menu` and `update-menu` differ in how the change looks: `open-menu` unfolds the menu from its button, `update-menu` swaps the items at once and keeps the scroll, so it suits a menu whose data changes while it is open. An `open-menu` with the type of a menu that a script opened and is still open works like `update-menu`.
@@ -159,7 +159,7 @@ script-message-to suji hide-action [id]
 
 Each `show-action` replaces all the fields of that button: send all of them each time. A `show-action` that changes nothing does not redraw anything. The id follows the rules of a `set-button` name: letters, digits, `_` and `-`, at most 64 of them. suji keeps at most 16 action buttons; a `show-action` for a 17th id is ignored with a warning, and so is one without a text.
 
-## Messages
+## suji-message
 
 A card at the top centre of the window with one line of text, the way suji shows the volume or the speed when a key changes them (see the README). For "Saved", "Palette: Warm", "Could not load the file".
 
@@ -182,7 +182,7 @@ mp.commandv("script-message-to", "suji", "suji-message", "Palette: Warm", "succe
 - **While suji is turned off** (`enabled=no`) or with `messages=no`, suji passes the text to mpv's own OSD (`mp.osd_message`), with the same seconds, so it is never lost. In [picture in picture](#picture-in-picture) nothing is shown.
 - **A message without text** is ignored with a warning.
 
-suji sets `osd-level=0` while `messages=yes` (the default), which silences mpv's messages about properties, but `mp.osd_message` and `show-text` from your script still show as before. A script that already uses them can keep them; `suji-message` only makes them look like the rest of suji.
+suji sets `osd-level=0` while `messages=yes` (the default), which silences mpv's messages about properties, but `mp.osd_message` and `show-text` from your script still show as before. A script that already uses them can keep them; `suji-message` only makes them look like the rest of suji. Two things do change for a script: setting a property that suji reports (the volume, a track, a delay...; the list is in the README) now brings a card up, also with `mp.set_property`, and a seek of your own (skipping an opening by itself, say) brings suji's controls up for a moment.
 
 ## Knowing when a menu is open
 

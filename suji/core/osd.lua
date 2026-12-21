@@ -124,9 +124,11 @@ end
 
 -- What suji tells, in the words of its notices: { property, kind, notice,
 -- after_seek }, notice(value) -> label, value (nil: no notice). These are
--- the properties mpv shows at osd-level=1 and its default keys change
--- (see the README); after_seek: only after a seek with a key (a chapter
--- also changes while playing).
+-- the properties that mpv's default keys change and mpv reports at
+-- osd-level=1, but edition, which reloads the file, and the ones whose
+-- change is seen anyway (pause, fullscreen, window-scale); see the
+-- README. after_seek: only after a seek with a key (a chapter also
+-- changes while playing).
 local PROPS = {
     { "volume", "number", labelled("Volume", function(v) return ("%d%%"):format(math.floor(v + 0.5)) end) },
     { "mute", "bool", function(v) return v and "Mute" or "Unmute" end },
@@ -152,6 +154,11 @@ local PROPS = {
     { "video-zoom", "number", labelled("Zoom", signed) },
     { "video-pan-x", "number", labelled("Pan x", signed) },
     { "video-pan-y", "number", labelled("Pan y", signed) },
+    { "video-scale-x", "number", labelled("Scale x", number) },
+    { "video-scale-y", "number", labelled("Scale y", number) },
+    { "video-align-x", "number", labelled("Align x", signed) },
+    { "video-align-y", "number", labelled("Align y", signed) },
+    { "video-rotate", "number", labelled("Rotate", function(v) return number(v) .. "\194\176" end) },
     { "panscan", "number", labelled("Panscan", number) },
     { "video-aspect-override", "string",
       labelled("Aspect ratio", function(v) return v == "no" and "auto" or notices.clean(v) end) },
@@ -160,6 +167,7 @@ local PROPS = {
     { "sub-ass-override", "string", labelled("Subtitle styles", notices.clean) },
     { "sub-ass-use-video-data", "string", labelled("Subtitles use video data", notices.clean) },
     { "ontop", "bool", labelled("On top", on_off) },
+    { "hwdec", "string", labelled("Hardware decoding", function(v) return on_off(v) or notices.clean(v) end) },
 }
 M.PROPS = PROPS
 
@@ -191,6 +199,8 @@ end
 
 -- osd-level ------------------------------------------------------------------------
 
+-- A 0 the user writes while suji holds osd-level changes nothing, so no
+-- observer sees it: at quit suji still writes the saved level over it.
 local function give_back()
     if not held then return end
     held = false

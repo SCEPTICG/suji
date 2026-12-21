@@ -135,6 +135,18 @@ function M.clipboard_allowed(s)
     return not scheme or #scheme == 1 or SCHEMES[scheme:lower()] == true
 end
 
+-- A short warning for the user: a notice (core/notices.lua), or mpv's
+-- own OSD while suji's messages are off. Required here, not at the top:
+-- the notices need the modules, which need this file.
+local function tell(t)
+    local opts = require "core.options"
+    if opts.enabled and opts.messages then
+        require("core.notices").show(t, nil, "warn")
+    else
+        mp.commandv("show-text", t, "1500")
+    end
+end
+
 -- An item that runs command with the first line of the clipboard, read
 -- when it is chosen. The text is one argument of mp.commandv: it is never
 -- parsed as commands, and ${...} in it is not expanded.
@@ -144,11 +156,11 @@ function M.clipboard_item(title, command, ...)
         local s = mp.get_property_native("clipboard/text")
         local line = type(s) == "string" and first_line(s) or ""
         if line == "" then
-            mp.commandv("show-text", "Clipboard is empty", "1500")
+            tell("Clipboard is empty")
             return
         end
         if not M.clipboard_allowed(line) then
-            mp.commandv("show-text", "Clipboard: unsupported address", "1500")
+            tell("Clipboard: unsupported address")
             return
         end
         local ok, err = mp.commandv(command, line, unpack(extra))

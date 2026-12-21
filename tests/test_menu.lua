@@ -888,6 +888,16 @@ T.eq(mp.active_timers(), timers, "a change that looks the same: no paint")
 T.eq(box_of("speed").x1 - box_of("speed").x0, 44, "the width does not change")
 
 -- The clipboard: one argument, as it is ---------------------------------------------------------------------
+-- A click on an entry: the commands it ran, or else the warning it gave
+-- on a card (core/notices.lua), "notice <kind> <text>".
+local function click_told(x, y)
+    local notices, told = package.loaded["core.notices"], nil
+    local show = notices.show
+    notices.show = function(label, _, kind) told = ("notice %s %s"):format(kind, label) end
+    local r = click(x, y)
+    notices.show = show
+    return r ~= "" and r or told or ""
+end
 start({ ["property-list"] = { "pause", "clipboard" }, ["edition-list"] = false, ["track-list"] = { { type = "video", id = 1 } } })
 mp.props["clipboard/text"] = "  /tmp/a b; quit ${path} `x` \"q\"\nsecond line; quit\r\n"
 local items_n = 2 -- Open and Size
@@ -898,10 +908,10 @@ T.eq(#c, 3, "through mp.commandv")
 T.eq(c[2], "/tmp/a b; quit ${path} `x` \"q\"", "the first line, trimmed, as one argument")
 mp.props["clipboard/text"] = (" "):rep(100000) .. "x"
 open("more")
-T.eq(click(row("more", 1, items_n)), "show-text Clipboard is empty 1500", "only the first 4 KiB are read")
+T.eq(click_told(row("more", 1, items_n)), "notice warn Clipboard is empty", "only the first 4 KiB are read")
 mp.props["clipboard/text"] = nil
 open("more")
-T.eq(click(row("more", 1, items_n)), "show-text Clipboard is empty 1500", "an empty clipboard says so")
+T.eq(click_told(row("more", 1, items_n)), "notice warn Clipboard is empty", "an empty clipboard says so")
 start({ ["property-list"] = { "pause", "clipboard" }, ["track-list"] = {} })
 mp.props["clipboard/text"] = "https://example.com/s.srt\n;quit"
 open("subtitles")
@@ -915,7 +925,7 @@ local refused = { "av://lavfi:sine,metadata=mode=print:file=/home/u/.bashrc", "A
 for _, text in ipairs(refused) do
     mp.props["clipboard/text"] = text
     open("subtitles")
-    T.eq(click(row("subtitles", 2, 2)), "show-text Clipboard: unsupported address 1500", "refused: " .. text)
+    T.eq(click_told(row("subtitles", 2, 2)), "notice warn Clipboard: unsupported address", "refused: " .. text)
 end
 local allowed = { ["C:\\Videos\\subs.ass"] = "C:\\Videos\\subs.ass", ["C:/Videos/subs.ass"] = "C:/Videos/subs.ass",
                   ["/home/u/subs.ass"] = "/home/u/subs.ass", ["file:///home/u/a.srt"] = "file:///home/u/a.srt",
@@ -928,7 +938,10 @@ for text, arg in pairs(allowed) do
 end
 mp.props["clipboard/text"] = "av://lavfi:x"
 open("more")
-T.eq(click(row("more", 11, 12)), "show-text Clipboard: unsupported address 1500", "open from the clipboard refuses it too")
+T.eq(click_told(row("more", 11, 12)), "notice warn Clipboard: unsupported address", "open from the clipboard refuses it too")
+mp.set_opts({ messages = false })
+open("more")
+T.eq(click(row("more", 11, 12)), "show-text Clipboard: unsupported address 1500", "messages=no: mpv's OSD, as before")
 start()
 open("subtitles")
 T.check(not painted():find("clipboard", 1, true), "mpv 0.39 (no clipboard property): no clipboard entries")

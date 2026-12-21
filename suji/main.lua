@@ -251,8 +251,8 @@ mp.register_event("file-loaded", function()
 end)
 mp.register_event("shutdown", function()
     -- The window as it was: mpv.net would remember the small one.
+    osd.quit() -- first: a failure below must not leave osd-level=0
     pip.quit()
-    osd.quit()
     mouse.shutdown()
     mp.set_property_native(ENABLED, nil) -- nil: observers hear it too
     mp.set_property_native(VERSION_PROP, nil)
@@ -310,12 +310,13 @@ end
 -- Options changed at run time; the rest is read where it is used.
 opts.on_update(function(changed)
     if changed.remaining_time then state.remaining = opts.remaining_time end
+    -- First, so a failure below does not keep osd-level=0.
+    if changed.enabled or changed.messages then osd.update() end
     if changed.enabled then
         mp.set_property_native(ENABLED, opts.enabled)
         set_enabled(opts.enabled)
     end
     if changed.hide_delay then mouse.rearm() end
-    if changed.enabled or changed.messages then osd.update() end
     if changed.controls then modules.set_controls(opts.controls) end
     rescale(changed.scale and "options" or nil) -- lays out and paints
 end)
@@ -323,7 +324,6 @@ end)
 state.remaining = opts.remaining_time
 if opts.enabled then set_enabled(true) end
 osd.on_seek(mouse.nudge)
-osd.update()
 size.load()
 size.on_change(function() rescale("size") end)
 rescale("start")
@@ -332,7 +332,9 @@ rescale("start")
 -- script loads: mpv plays nothing until every script has, so a script
 -- loaded before suji already sees it on its first file-loaded. The
 -- version goes first, so enabled set means version set too, and it stays
--- with enabled=no: suji is still there and still listens.
+-- with enabled=no: suji is still there and still listens. osd-level=0
+-- too (core/osd.lua), so a start that failed leaves mpv's messages on.
+osd.update()
 mp.set_property_native(VERSION_PROP, VERSION)
 mp.set_property_native(ENABLED, opts.enabled)
 mp.set_property_native(pip.PROP, false)
