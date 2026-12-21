@@ -415,10 +415,11 @@ trim() {
     TRIMMED=$s
 }
 
-# confirm <question> <default yes|no>: 0 for yes, 1 for no. Without questions
-# (--yes or no terminal) the default answer.
+# confirm <question> <default yes|no> [<on end yes|no>]: 0 for yes, 1 for no.
+# Without questions (--yes or no terminal) the default answer; at the end of
+# the input the third argument, else the default.
 confirm() {
-    local question=$1 default=$2 answer suffix
+    local question=$1 default=$2 on_end=${3:-$2} answer suffix
     if [ "$NONINTERACTIVE" = 1 ]; then [ "$default" = yes ]; return; fi
     if [ "$MENU" = 1 ]; then
         yesno_menu "$question" "$default"
@@ -432,7 +433,7 @@ confirm() {
         REPLY_LINE=''
         if ! IFS= read -r REPLY_LINE <&3 && [ -z "$REPLY_LINE" ]; then
             printf '\n'
-            [ "$default" = yes ]
+            [ "$on_end" = yes ]
             return
         fi
         [ -t 3 ] || printf '%s\n' "$REPLY_LINE"
@@ -1321,22 +1322,25 @@ suji_find_mpv() {
     fi
 }
 
-# Path of Homebrew's brew, or nothing.
+# Path of Homebrew's brew, or nothing: where Homebrew puts it first, then
+# the PATH's only when it is an absolute path.
 suji_brew() {
     local b
-    for b in "$(command -v brew 2>/dev/null)" /opt/homebrew/bin/brew /usr/local/bin/brew; do
-        [ -n "$b" ] && [ -x "$b" ] && { printf '%s' "$b"; return; }
+    for b in /opt/homebrew/bin/brew /usr/local/bin/brew "$(command -v brew 2>/dev/null)"; do
+        case $b in /*) ;; *) continue ;; esac
+        [ -x "$b" ] && { printf '%s' "$b"; return; }
     done
 }
 
 # mpv missing, with questions: on macOS offer Homebrew and look for mpv again
-# (MPV_EXE), otherwise say how to get it. Without questions nothing is done.
+# (MPV_EXE), otherwise say how to get it. Without questions nothing is done,
+# and the end of the input is a no.
 offer_mpv() {
     local brew code
     [ "$NONINTERACTIVE" = 1 ] && return 0
     if [ "$OS" = Darwin ]; then
         brew=$(suji_brew)
-        if [ -n "$brew" ] && confirm "$(T brew_offer)" yes; then
+        if [ -n "$brew" ] && confirm "$(T brew_offer)" yes no; then
             "$brew" install mpv </dev/null
             code=$?
             [ "$code" = 0 ] || warn "$(T brew_failed "$code")"

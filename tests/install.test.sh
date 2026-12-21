@@ -808,6 +808,10 @@ answers 'y\n0\n'
 SUJI_TEST_OS=Darwin SUJI_TEST_MPV='' SUJI_TEST_BREW="$fake/brew" SUJI_TEST_BREW_RC=3 run "$h" --action install
 check 'no mpv, brew fails: its code said' test -n "$(grep -F 'brew finished with code 3.' "$out")" -a "$(cat "$h/brew.log" 2>/dev/null)" = 'install mpv'
 check 'no mpv, brew fails: how to get mpv' test "$rc" = 0 -a -n "$(grep -F 'download mpv.app' "$out")"
+h=$(newhome brew-eof)
+answers ''
+SUJI_TEST_OS=Darwin SUJI_TEST_MPV='' SUJI_TEST_BREW="$fake/brew" run "$h" --action install
+check 'no mpv, the input ends at the brew question: a no' test -n "$(grep -F 'Homebrew now' "$out")" -a ! -e "$h/brew.log" -a -n "$(grep -F 'download mpv.app' "$out")"
 h=$(newhome brew-none)
 answers '0\n'
 SUJI_TEST_OS=Darwin SUJI_TEST_MPV='' run "$h" --action install

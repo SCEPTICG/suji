@@ -221,6 +221,7 @@ $script:SujiStringsEn = @{
     readonly_portable    = 'Careful: while {0} exists, this player only reads that folder and will not see suji in {1}.'
     readonly_skip        = 'Skipping {0}.'
     none_found           = 'No mpv player was found (mpv, mpv.net or AnimeJaNai). Install one first (https://mpv.io/installation/), or type its config folder with O.'
+    none_found_winget    = 'No mpv player was found (mpv, mpv.net or AnimeJaNai).'
     winget_confirm       = 'Install mpv.net with winget now ("winget install --id mpv.net -e", which accepts the winget source and package agreements)?'
     winget_failed        = 'winget finished with code {0}.'
     winget_error         = 'Could not run winget: {0}'
@@ -313,6 +314,7 @@ $script:SujiStringsEs = @{
     readonly_portable    = 'Ojo: mientras exista {0}, este reproductor solo lee esa carpeta y no ver\u00e1 suji en {1}.'
     readonly_skip        = 'Se omite {0}.'
     none_found           = 'No se ha encontrado ning\u00fan reproductor de mpv (mpv, mpv.net o AnimeJaNai). Instala uno antes (https://mpv.io/installation/) o escribe su carpeta de configuraci\u00f3n con O.'
+    none_found_winget    = 'No se ha encontrado ning\u00fan reproductor de mpv (mpv, mpv.net o AnimeJaNai).'
     winget_confirm       = '\u00bfInstalar ahora mpv.net con winget ("winget install --id mpv.net -e", que acepta los acuerdos del origen y del paquete de winget)?'
     winget_failed        = 'winget ha terminado con el c\u00f3digo {0}.'
     winget_error         = 'No se ha podido ejecutar winget: {0}'
@@ -456,9 +458,9 @@ function Read-SujiLine {
 }
 
 # A yes/no question; with -Yes the default answer. A keyboard menu when there
-# is one, else typed (no more input: the default).
+# is one, else typed (no more input: OnEnd when given, else the default).
 function Confirm-Suji {
-    param([string]$Question, [bool]$Default)
+    param([string]$Question, [bool]$Default, [object]$OnEnd = $null)
     if ($script:NonInteractive) { return $Default }
     $script:SujiAsked = $null
     $r = Invoke-SujiMenuOrNumbers { Read-SujiYesNoMenu -Question $Question -Default $Default }
@@ -472,7 +474,10 @@ function Confirm-Suji {
     while ($true) {
         $answer = Read-SujiLine $prompt
         $prompt = $Question + $suffix
-        if ($null -eq $answer) { return $Default }
+        if ($null -eq $answer) {
+            if ($null -ne $OnEnd) { return [bool]$OnEnd }
+            return $Default
+        }
         $answer = $answer.Trim().ToLowerInvariant()
         if ($answer -eq '') { return $Default }
         if (@('s', 'si', 'y', 'yes') -contains $answer -or $answer -eq ('s' + [char]0x00ED)) { return $true }
@@ -2376,9 +2381,10 @@ function Read-SujiFolder {
 # value. Returns winget's exit code (-1 when it could not be started).
 function Invoke-SujiWinget {
     param([string]$Exe)
-    $wingetArgs = @('install', '--id', 'mpv.net', '-e', '--accept-source-agreements', '--accept-package-agreements')
+    $wingetArgs = @('install', '--id', 'mpv.net', '-e', '--source', 'winget', '--accept-source-agreements', '--accept-package-agreements')
     try {
-        & $Exe @wingetArgs | ForEach-Object { Write-SujiInfo ([string]$_) }
+        # Without control characters but tabs (see T).
+        & $Exe @wingetArgs | ForEach-Object { Write-SujiInfo ([regex]::Replace([string]$_, '[\p{Cc}-[\t]]', '')) }
         return [int]$LASTEXITCODE
     }
     catch {
@@ -2387,13 +2393,15 @@ function Invoke-SujiWinget {
     }
 }
 
-# No player found: with winget, offer to install mpv.net and look again.
-# Returns what is found then (empty when nothing).
+# No player found: says so and, with winget, offers to install mpv.net and
+# looks again. Returns what is found then (empty when nothing). The end of the
+# input is a no: nothing is installed without someone saying yes.
 function Install-SujiMpvNet {
     param([hashtable]$Env)
     $winget = & $Env.FindCommand 'winget'
-    if ([string]::IsNullOrEmpty($winget)) { return @() }
-    if (-not (Confirm-Suji -Question (T 'winget_confirm') -Default $true)) { return @() }
+    if ([string]::IsNullOrEmpty($winget)) { Write-SujiWarn (T 'none_found'); return @() }
+    Write-SujiWarn (T 'none_found_winget')
+    if (-not (Confirm-Suji -Question (T 'winget_confirm') -Default $true -OnEnd $false)) { Write-SujiWarn (T 'none_found'); return @() }
     $code = Invoke-SujiWinget -Exe $winget
     if ($code -ne 0) { Write-SujiWarn (T 'winget_failed' @($code)) }
     $found = @(Find-SujiPlayers -Env $Env)
@@ -2458,7 +2466,6 @@ function Select-SujiTargets {
             if ($list.Count -eq 0) {
                 if ($Mode -eq 'uninstall') { Write-SujiWarn (T 'nothing_to_uninstall') }
                 else {
-                    Write-SujiWarn (T 'none_found')
                     $all = @(Install-SujiMpvNet -Env $Env)
                     $list = $all
                 }
