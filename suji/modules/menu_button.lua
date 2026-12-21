@@ -14,6 +14,9 @@
 
 local msg = require "mp.msg"
 local draw = require "core.draw"
+local opts = require "core.options"
+local languages = require "core.languages"
+local flags = require "core.flags"
 
 local unpack = table.unpack or unpack
 
@@ -62,33 +65,49 @@ function M.header(title, hint)
     return { title = title, hint = hint, selectable = false, muted = true, italic = true }
 end
 
--- The name of track t, an entry of track-list with the number id, as the
--- menus show it: its title, else its language, else "Track N". The
--- notices (core/osd.lua) use it too.
+-- The language of track t (an entry of track-list): its name in English
+-- (core/languages.lua), else the code as it is, and the code of its flag
+-- (core/flags.lua) or nil; nil and nil when the track has none.
+function M.track_language(t)
+    local lang = type(t.lang) == "string" and t.lang ~= "" and t.lang or nil
+    if not lang then return nil, nil end
+    local known = languages.lookup(lang)
+    if not known then return lang, nil end
+    return known.name, known.flag
+end
+
+-- The name of track t with the number id, as the menus show it: its
+-- title, else its language, else "Track N". The notices (core/osd.lua)
+-- use it too.
 function M.track_name(t, id)
     local title = type(t.title) == "string" and t.title ~= "" and t.title or nil
-    local lang = type(t.lang) == "string" and t.lang ~= "" and t.lang or nil
-    return title or lang or ("Track %d"):format(id)
+    return title or M.track_language(t) or ("Track %d"):format(id)
+end
+
+-- A function for the left of a menu item (core/menu.lua) that draws flag.
+local function flag_drawing(flag)
+    return function(x0, cy, w, op) return flags.ass(flag, x0, cy, w, op) end
 end
 
 -- The tracks of one type ("sub", "audio", "video") in track-list, as
 -- items that write the id to prop (sid, aid, vid). Title: see track_name;
--- hint: the language and the flags.
+-- hint: the language when the title is not it, and the flags; on the left,
+-- the flag of the language, with track_flags.
 function M.track_items(list, kind, prop)
     local out = {}
     for _, t in ipairs(type(list) == "table" and list or {}) do
         if #out >= MAX_TRACKS then break end
         local id = type(t) == "table" and t.type == kind and tonumber(t.id)
         if id then
-            local title = type(t.title) == "string" and t.title ~= "" and t.title or nil
-            local lang = type(t.lang) == "string" and t.lang ~= "" and t.lang or nil
+            local lang, flag = M.track_language(t)
+            local title = M.track_name(t, id)
             local hint = {}
-            if title and lang then hint[1] = lang end
-            for _, flag in ipairs({ "forced", "default", "external" }) do
-                if t[flag] == true then hint[#hint + 1] = flag end
+            if lang and title ~= lang then hint[1] = lang end
+            for _, f in ipairs({ "forced", "default", "external" }) do
+                if t[f] == true then hint[#hint + 1] = f end
             end
-            out[#out + 1] = { title = M.track_name(t, id),
-                              hint = #hint > 0 and table.concat(hint, ", ") or nil,
+            out[#out + 1] = { title = title, hint = #hint > 0 and table.concat(hint, ", ") or nil,
+                              left = opts.track_flags and flag and flag_drawing(flag) or nil,
                               value = { "set", prop, ("%d"):format(id) }, active = t.selected == true }
         end
     end

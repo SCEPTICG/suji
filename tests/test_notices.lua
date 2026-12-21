@@ -185,7 +185,8 @@ mp.props["track-list"] = {
     { type = "audio", id = 2, lang = "eng", title = "Commentary\nlong" },
     { type = "sub", id = 1 },
 }
-shows("aid", 1, 2, "Commentary long", "aid: the title, as the menus name it, made one line")
+shows("aid", 1, 2, "Commentary long (English)", "aid: the title, made one line, and the language, as in the menus")
+shows("aid", 2, 1, "Japanese", "aid: no title, the name of the language")
 shows("sid", 1, false, "Subtitles off", "sid off")
 base("sid", false)
 set("sid", 1)

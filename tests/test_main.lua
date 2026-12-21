@@ -317,7 +317,7 @@ for k, v in pairs(o) do
         T.eq(shown[k], want, "docs/suji.conf: #" .. k .. "= shows the default")
     end
 end
-T.eq(nopts, 13, "every option")
+T.eq(nopts, 14, "every option")
 
 -- Controls ----------------------------------------------------------------
 local function last_cmd() local c = mp.commands[#mp.commands]; return c and table.concat(c, " ") end

@@ -82,7 +82,10 @@ local function track(kind, label)
         local list = mp.get_property_native("track-list")
         for _, t in ipairs(type(list) == "table" and list or {}) do
             if type(t) == "table" and t.type == kind and tonumber(t.id) == id then
-                return label, notices.clean(menu_button.track_name(t, id))
+                -- The language too, as the menus show it beside a title.
+                local name, lang = menu_button.track_name(t, id), menu_button.track_language(t)
+                if lang and lang ~= name then name = name .. " (" .. lang .. ")" end
+                return label, notices.clean(name)
             end
         end
     end

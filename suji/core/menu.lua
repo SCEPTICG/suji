@@ -33,11 +33,14 @@
 -- M.clean before it is kept; the texts of an item are made printable when
 -- it is first drawn (a list can hold thousands), and escaped for ASS.
 --
--- One more field, action, is only for suji's own modules: a function run
+-- Two more fields are only for suji's own modules: action, a function run
 -- on a choice instead of value (to read the clipboard at that moment, for
--- example). M.clean keeps it only for a trusted caller, which ctx.open_menu
--- is; a menu that comes from another script as JSON is cleaned untrusted,
--- and JSON cannot hold a function anyway.
+-- example), and left, a function left(x0, cy, w, opacity) that returns
+-- ASS for a small drawing w px wide before the title (the flag of a
+-- track's language); a menu with one leaves that room in every item, so
+-- the titles stay in line. M.clean keeps them only for a trusted caller,
+-- which ctx.open_menu is; a menu that comes from another script as JSON
+-- is cleaned untrusted, and JSON cannot hold a function anyway.
 --
 -- The type of the open menu, whoever opened it, is in the property
 -- user-data/suji/menu/type, which is deleted when it closes.
@@ -71,6 +74,7 @@ local TOP = 24       -- kept free at the top of the window
 local MIN_W, MAX_W = 180, 420
 local SIZE, HINT_SIZE, TITLE_SIZE = 15, 13, 13
 local ICON = 18      -- an item's icon
+local LEFT = 20      -- the drawing of left, before the title
 local MARK_W, MARK_H = 2, 14 -- the active mark
 local WHEEL_STEP = 2 -- items per wheel step
 local BG_OPACITY = 0.6 -- the black panel behind the menu
@@ -120,6 +124,7 @@ local function clean_item(it, trusted)
         icon = type(it.icon) == "string" and #it.icon <= MAX_ICON and it.icon or nil,
         value = M.clean_value(it.value),
         action = trusted and type(it.action) == "function" and it.action or nil,
+        left = trusted and type(it.left) == "function" and it.left or nil,
         active = it.active == true or (type(it.active) == "number" and it.active ~= 0),
         selectable = it.selectable ~= false,
         muted = it.muted == true, italic = it.italic == true, bold = it.bold == true,
@@ -131,16 +136,17 @@ end
 -- Rough width in px at scale 1, from the first items: no measuring, so a
 -- long list costs nothing. Text that does not fit is cut when drawn.
 local function estimate(m)
-    local w, icon = 0, 0
+    local w, icon, left = 0, 0, 0
     for i = 1, math.min(#m.items, 200) do
         local it = m.items[i]
         local n = text.len(it.title) * SIZE + (it.hint and text.len(it.hint) * HINT_SIZE + PAD / 0.55 or 0)
         w = math.max(w, n * 0.55)
         if it.icon then icon = ICON + 8 end
+        if it.left then left = LEFT + 8 end
     end
     if m.title then w = math.max(w, text.len(m.title) * TITLE_SIZE * 0.55) end
-    m.icons = icon > 0
-    return math.max(MIN_W, math.min(MAX_W, w + icon + 2 * PAD + 2))
+    m.icons, m.lefts = icon > 0, left > 0
+    return math.max(MIN_W, math.min(MAX_W, w + icon + left + 2 * PAD + 2))
 end
 
 -- A menu as the service keeps it, or nil and the reason. trusted: the
@@ -617,6 +623,13 @@ local function draw_item(out, it, i, y0, g, p, s)
         local shape, width = icons.shape(it.icon or "", x + ICON * s / 2, cy, ICON * s)
         if shape then out[#out + 1] = draw.stroke(shape, width, op, s) end
         x = x + (ICON + 8) * s
+    end
+    if cur.def.lefts then
+        if it.left then
+            local ok, ass = pcall(it.left, x, cy, LEFT * s, op)
+            if ok and type(ass) == "string" then out[#out + 1] = ass end
+        end
+        x = x + (LEFT + 8) * s
     end
     local f = fitted(it, g.x1 - PAD * s - x)
     if f.title ~= "" then
