@@ -41,9 +41,9 @@
 -- example), and left, a function left(x0, cy, w, opacity) that returns
 -- ASS for a small drawing w px wide before the title (the flag of a
 -- track's language, or of lang); a menu with one leaves that room in every
--- item, so the titles stay in line. M.clean keeps them only for a trusted caller,
--- which ctx.open_menu is; a menu that comes from another script as JSON
--- is cleaned untrusted, and JSON cannot hold a function anyway.
+-- item, so the titles stay in line. M.clean keeps them only for a trusted
+-- caller, which ctx.open_menu is; a menu that comes from another script as
+-- JSON is cleaned untrusted, and JSON cannot hold a function anyway.
 --
 -- The type of the open menu, whoever opened it, is in the property
 -- user-data/suji/menu/type, which is deleted when it closes.
@@ -91,6 +91,7 @@ local TITLE_DIM = 0.3 -- the title's opacity while a menu covers it
 M.MAX_ITEMS = 50000
 local MAX_TITLE, MAX_HINT, MAX_TYPE, MAX_ICON = 200, 64, 64, 32
 local MAX_ARGS, MAX_ARG = 64, 8192
+local MAX_CODES = 1000 -- different language codes looked up in one menu
 local ALIGN = { center = "center", right = "right" } -- left is the default
 local TYPE_PROP = "user-data/suji/menu/type"
 
@@ -124,12 +125,14 @@ end
 
 -- A function that gives the drawing of the flag of a language code, or nil
 -- when there is none to draw. It remembers the codes it has seen: a long
--- list repeats a few.
+-- list repeats a few. After MAX_CODES different ones, a new one gets none.
 local function flag_finder()
-    local seen = {}
+    local seen, n = {}, 0
     return function(code)
         if not opts.track_flags or type(code) ~= "string" or #code > languages.MAX then return nil end
         if seen[code] == nil then
+            if n >= MAX_CODES then return nil end
+            n = n + 1
             local l = languages.lookup(code)
             seen[code] = l and l.flag and flags.drawing(l.flag) or false
         end

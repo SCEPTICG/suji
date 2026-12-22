@@ -1,9 +1,9 @@
 -- Messages from other scripts: open-menu, update-menu, close-menu,
 -- set-button, show-action, hide-action, suji-message and
--- suji-message-clear (docs/api.md has them all). The work is done by the menu service (core/menu.lua), the
--- named buttons (modules/button.lua), the action buttons
--- (modules/actions.lua) and the notices (core/notices.lua); this file
--- reads the arguments.
+-- suji-message-clear (docs/api.md has them all). The work is done by the
+-- menu service (core/menu.lua), the named buttons (modules/button.lua), the
+-- action buttons (modules/actions.lua) and the notices (core/notices.lua);
+-- this file reads the arguments.
 --
 -- Any script, and any client of mpv's IPC, can send these messages, so
 -- every argument is untrusted: JSON is size-checked before it is parsed,
@@ -208,8 +208,8 @@ end
 
 -- suji-message <text> [type] [seconds] [id]: a notice; a bad id counts as
 -- none. While suji is turned off or messages=no, mpv shows the text
--- instead, so it is never lost; in picture in picture, which has no cards,
--- only an error.
+-- instead, so it is never lost. In picture in picture, which has no cards,
+-- with messages=yes mpv shows an error and nothing shows the rest.
 on("suji-message", function(t, kind, seconds, id)
     local s = notices.clean_message(t)
     if not s then return warn("suji-message: no text, ignored") end

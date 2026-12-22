@@ -200,7 +200,7 @@ An empty `type` or `seconds` counts as not given, so an id can go alone: `"suji-
 - **One card at a time:** a new message replaces the one on screen at once. Nothing is queued. suji's own cards do it too: if the user changes the volume while a long message is up, the volume takes its place and the message does not come back. Send it again if it still matters.
 - **Where:** at the top centre, below the title while the title is on screen and would be covered.
 - **While suji is turned off** (`enabled=no`) or with `messages=no`, suji passes the text to mpv's own OSD (`mp.osd_message`), with the same seconds, so it is never lost.
-- **In [picture in picture](#picture-in-picture)** suji draws no cards. A message of type `error` goes to mpv's own OSD, with the same text and seconds (suji 0.10.0 or newer); the other types are not shown.
+- **In [picture in picture](#picture-in-picture)** suji draws no cards. A message of type `error` goes to mpv's own OSD, with the same text and seconds (suji 0.10.0 or newer); with `messages=yes`, the other types are not shown. With `messages=no` all of them go to mpv's OSD, as outside picture in picture.
 - **A message without text** is ignored with a warning.
 - **Before suji 0.10.0** the text was one line of at most 120 characters, with line breaks as spaces, and `seconds` went up to 60.
 
@@ -220,7 +220,8 @@ mp.commandv("script-message-to", "suji", "suji-message-clear", me)
 ```
 
 - suji's own cards (the volume, a track...) stay.
-- With nothing on screen, or a card with another id or none, it does nothing, without a warning.
+- With nothing on screen it does nothing, without a warning. With an `id`, and a card with another one or none, it does nothing either.
+- An empty id counts as not given.
 - An id that is not valid takes nothing away, with a warning.
 - If suji passed the text to mpv's own OSD, it is taken away too, with the same rules for the id, but only until its seconds are over. mpv has a single text there: if another script has written its own in the meantime, that one goes.
 

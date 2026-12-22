@@ -75,9 +75,23 @@ T.eq(N.clean_message("a\27[1m\nb\226\128\174"), "a?[1m\nb???", "clean_message: c
 T.eq(N.clean_message(("\195\169"):rep(300)), ("\195\169"):rep(300), "clean_message: 300 characters, whole")
 T.eq(N.clean_message(("\195\169"):rep(301)), ("\195\169"):rep(299) .. "\226\128\166", "clean_message: 301: 299 and …")
 T.eq(N.clean_message(("a"):rep(300) .. (" \n"):rep(50)), ("a"):rep(300), "clean_message: only spaces past 300: nothing left out")
-T.eq(N.clean_message(("a"):rep(290) .. (" \n"):rep(10) .. "b"), ("a"):rep(290) .. "\226\128\166",
+T.eq(N.clean_message(("a"):rep(298) .. " \nbcd"), ("a"):rep(298) .. "\226\128\166",
     "clean_message: … right after the text, not on a line of its own")
 T.eq(N.clean_message("a\nb\nc\n" .. ("d"):rep(400)), "a\nb\nc\226\128\166", "clean_message: too many lines and characters: one …")
+T.eq(N.clean_message("a\nb\nc\226\128\166\nd"), "a\nb\nc\226\128\166", "clean_message: never two …")
+T.eq(N.clean_message((" "):rep(300) .. "\n\tHello"), "Hello", "clean_message: the space before the text does not count")
+T.eq(N.clean_message(("\128"):rep(1200)), ("?"):rep(299) .. "\226\128\166", "clean_message: 300 also when broken bytes show as ?")
+T.eq(N.clean_message(("\226\128\174"):rep(200)), ("?"):rep(299) .. "\226\128\166", "clean_message: and bidi overrides")
+T.eq(N.clean_message((" "):rep(4095) .. "\195\169"), nil, "clean_message: nothing in the first 4 KiB")
+T.eq(N.clean_message((" "):rep(4094) .. "a\195\169"), "a\226\128\166", "clean_message: a character cut at 4 KiB goes whole")
+do
+    local huge = (" "):rep(32 * 1024 * 1024) .. "x"
+    local spaces = "a" .. (" "):rep(4000) .. "b"
+    local t0 = os.clock()
+    T.eq(N.clean_message(huge), nil, "clean_message: 32 MiB of spaces")
+    N.clean_message(spaces)
+    T.check(os.clock() - t0 < 0.05, ("and they cost little (%.3f s)"):format(os.clock() - t0))
+end
 
 -- Wrapping, with every character 10 px wide.
 local text = require "core.text"
@@ -411,9 +425,9 @@ local function ys() -- the centre of each line of text
     for y in card_text():gmatch("\\an4\\pos%([%d.]+,([%d.]+)%)") do t[#t + 1] = y end
     return table.concat(t, " ")
 end
--- The black panel: x0, y0, x1, y1.
-local function panel()
-    local m = card_text():match("\\1c&H000000&\\1a&H66&\\p3}([^{]*)")
+-- The box of the drawing in colour c at alpha a: x0, y0, x1, y1.
+local function drawn(c, a)
+    local m = card_text():match("\\1c" .. c .. "\\1a" .. a .. "\\p3}([^{]*)")
     local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
     for x, y in m:gmatch("(%-?%d+) (%-?%d+)") do
         x, y = x / 4, y / 4
@@ -421,6 +435,7 @@ local function panel()
     end
     return x0, y0, x1, y1
 end
+local function panel() return drawn("&H000000&", "&H66&") end -- the black one
 start()
 -- One line: the same card, to the byte, as suji's own of one line.
 notices().show("Saved", nil, "success", 3)
@@ -442,6 +457,8 @@ T.eq(y1 - y0, 76, "three lines: 76 px tall")
 T.near(x1 - x0, 41 + 11 * 8.25, "as wide as the longest line", 0.5)
 T.near((x0 + x1) / 2, 640, "centred", 0.5)
 for x in card_text():gmatch("\\an4\\pos%(([%d.]+),") do T.near(tonumber(x), x0 + 27, "each line starts at the left", 0.2) end
+local _, s0, _, s1 = drawn("&H34B2F2&", "&H00&")
+T.eq(s0 .. " " .. s1, "34 90", "the stripe goes from the first line to the last")
 T.eq(mp.active_timers(), 1, "one timer")
 wait_gone()
 -- Too wide: wrapped at 560 px, and only when something changes.
@@ -468,6 +485,21 @@ mp.fire("osd-dimensions", { w = 1280, h = 720 })
 mp.send("suji-message-clear")
 mp.advance(1)
 T.eq(notices().shown(), false, "clear: gone")
+-- At scale 2 everything doubles, the width to wrap at too.
+mp.fire("osd-dimensions", { w = 2560, h = 1440 })
+mp.fire("display-hidpi-scale", 2)
+mp.send("suji-message", ("word "):rep(20), "warn", "60")
+mp.advance(1)
+T.eq(ys(), "84.0 124.0", "scale 2: the same two lines, 40 px apart")
+x0, y0, x1, y1 = panel()
+T.eq(y0 .. " " .. y1, "48 160", "scale 2: the card")
+T.check(x1 - x0 > 82 + 560 and x1 - x0 <= 82 + 1120, "scale 2: up to 1120 px of text")
+_, s0, _, s1 = drawn("&H34B2F2&", "&H00&")
+T.eq(s0 .. " " .. s1, "68 140", "scale 2: the stripe")
+mp.fire("display-hidpi-scale", 1)
+mp.fire("osd-dimensions", { w = 1280, h = 720 })
+mp.send("suji-message-clear")
+mp.advance(1)
 -- suji's own cards: still one line.
 notices().show(("word "):rep(60))
 mp.advance(0.3)

@@ -36,6 +36,7 @@ M.SECONDS = { 0.1, 600 } -- how long one can stay, at least and at most
 local H = 36           -- the card's height, with one line
 local LINE = 20        -- and for each line more
 local MAX_LINES = 3    -- of a suji-message
+local MAX_READ = 4096  -- bytes of one that are read
 local MAX_W = 560      -- the widest line of a suji-message
 local TOP = 24         -- from the top edge, as the title
 local BELOW = 10       -- under the title, when the card moves there
@@ -74,25 +75,34 @@ end
 -- The text of a suji-message: as M.clean, but of at most MAX_MESSAGE
 -- characters, and its line breaks stay, as "\n", without empty lines; at
 -- most MAX_LINES lines. "…" at the end, counted too, when text was left out.
+-- Only the first MAX_READ bytes are read: enough for MAX_MESSAGE characters
+-- with some space around them; a text with more space than that in front
+-- counts as empty.
 function M.clean_message(t)
     if type(t) ~= "string" then return nil end
-    local head = text.prefix(t, M.MAX_MESSAGE)
-    if t:find("[^ \r\n\t]", #head + 1) then
-        head = text.prefix(t, M.MAX_MESSAGE - 1):gsub("[ \r\n\t]+$", "") .. "\226\128\166"
+    local more = #t > MAX_READ -- text is left out
+    if more then
+        -- The last character may be cut: it goes whole.
+        t = t:sub(1, MAX_READ):gsub("[\192-\255][\128-\191]*$", "")
     end
-    t = head:gsub("\r\n", "\n"):gsub("[\r\t]", " ")
+    t = t:gsub("\r\n", "\n"):gsub("[\r\t]", " ")
     local lines = {}
     for line in t:gmatch("[^\n]+") do
-        line = draw.printable(line):match("^ *(.-) *$")
-        if line ~= "" then
-            if #lines == MAX_LINES then
-                lines[MAX_LINES] = lines[MAX_LINES] .. "\226\128\166"
-                break
-            end
-            lines[#lines + 1] = line
+        local i = line:find("[^ ]")
+        if i then
+            if #lines == MAX_LINES then more = true; break end
+            lines[#lines + 1] = draw.printable(line:match("^.*[^ ]", i))
         end
     end
-    return #lines > 0 and table.concat(lines, "\n") or nil
+    if #lines == 0 then return nil end
+    -- Counted once printable: a broken character becomes several "?".
+    local all = table.concat(lines, "\n")
+    local head = text.prefix(all, M.MAX_MESSAGE)
+    if more or #head < #all then
+        head = text.prefix(all, M.MAX_MESSAGE - 1):gsub("[ \n]+$", "")
+        if head:sub(-3) ~= "\226\128\166" then head = head .. "\226\128\166" end
+    end
+    return head
 end
 
 -- A kind of M.KINDS; anything else is info.

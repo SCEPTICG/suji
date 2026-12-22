@@ -724,6 +724,17 @@ local clean = menu().clean(many, false)
 languages.lookup = lookup
 T.eq(#clean.items, 50000, "50 000 items with lang")
 T.eq(lookups, 2, "two codes: two lookups")
+-- Codes all different: the first 1000 are looked up, and stay known.
+lookups = 0
+languages.lookup = function(code) lookups = lookups + 1; return lookup(code) end
+for i = 1, 5000 do many.items[i].lang = "ja-x" .. i end
+for i = 5001, 50000 do many.items[i].lang = nil end
+many.items[5001].lang = "ja-x7"
+clean = menu().clean(many, false)
+languages.lookup = lookup
+T.eq(lookups, 1000, "5000 different codes: 1000 lookups")
+T.check(clean.items[1000].left and not clean.items[1001].left, "the ones after them get no flag")
+T.check(clean.items[5001].left, "one already seen still does")
 
 -- Icons ------------------------------------------------------------------------
 local icons = require "core.icons"
