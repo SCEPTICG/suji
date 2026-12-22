@@ -4,9 +4,11 @@
 local T = { failures = 0, count = 0 }
 
 -- On GitHub Actions each failure is also an annotation, readable without the
--- log. Escaped as GitHub asks: % first, then CR and LF (and : and , in the title).
+-- log: the name, which carries got and want, its start and end if long.
+-- Escaped as GitHub asks: % first, then CR and LF (and : and , in the title).
 local function annotate(name)
     if os.getenv("GITHUB_ACTIONS") ~= "true" then return end
+    if #name > 1000 then name = name:sub(1, 400) .. " [...] " .. name:sub(-600) end
     local function esc(s)
         return (s:gsub("%%", "%%25"):gsub("\r", "%%0D"):gsub("\n", "%%0A"))
     end

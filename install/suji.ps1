@@ -1936,7 +1936,7 @@ function New-SujiBackup {
     $n = 2
     # Two runs in the same second: after the highest number of this stamp, so
     # the new one is the newest (an older one may be gone, its number free).
-    $re = '^' + [regex]::Escape((Split-Path -Path $base -Leaf)) + '(?:-(\d{1,9}))?\z'
+    $re = '^' + [regex]::Escape((Split-Path -Path $base -Leaf)) + '(?:-([0-9]{1,9}))?\z'
     foreach ($d in @(Get-ChildItem -LiteralPath $parent -Force -ErrorAction SilentlyContinue)) {
         $m = [regex]::Match($d.Name, $re, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
         if (-not $m.Success) { continue }
@@ -1984,7 +1984,7 @@ function Remove-SujiOldBackups {
     $full = Get-SujiFullPath $ConfigDir
     $parent = Split-Path -Path $full -Parent
     if (-not $parent -or -not (Test-Path -LiteralPath $parent -PathType Container)) { return }
-    $re = '^' + [regex]::Escape((Split-Path -Path $full -Leaf)) + '-respaldo-suji-(\d{8}-\d{6})(?:-(\d+))?\z'
+    $re = '^' + [regex]::Escape((Split-Path -Path $full -Leaf)) + '-respaldo-suji-([0-9]{8}-[0-9]{6})(?:-([0-9]{1,9}))?\z'
     $found = New-Object System.Collections.Generic.List[object]
     foreach ($d in @(Get-ChildItem -LiteralPath $parent -Directory -Force -ErrorAction SilentlyContinue)) {
         $m = [regex]::Match($d.Name, $re, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)

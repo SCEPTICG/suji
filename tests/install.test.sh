@@ -26,10 +26,13 @@ failed=0
 ok() { passed=$((passed + 1)); [ -z "${SUJI_TEST_VERBOSE:-}" ] || printf 'ok   %s\n' "$1"; }
 fail() { failed=$((failed + 1)); printf 'FAIL %s\n' "$1"; annotate "$1"; show_out; }
 # On GitHub Actions each failure is also an annotation, readable without the
-# log. Escaped as GitHub asks: % first, then CR and LF.
+# log: the name and the output of the last run, its start and end if long,
+# escaped as GitHub asks: % first, then CR and LF.
 annotate() {
-    local s=$1
+    local s
     [ "${GITHUB_ACTIONS:-}" = true ] || return 0
+    s="$1: $(cat "$out" 2>/dev/null)"
+    [ "${#s}" -le 1000 ] || s="${s:0:400} [...] ${s:${#s}-600}"
     s=${s//[%]/%25}
     s=${s//$'\r'/%0D}
     s=${s//$'\n'/%0A}
@@ -328,6 +331,15 @@ printf 'mine\n' >"$cfg-respaldo-suji-$s/mpv.conf"
 SUJI_TEST_STAMP=$s run "$h" --yes --action install
 check 'backup of the same name: a new one next to it' has "$out" "Backup: $cfg-respaldo-suji-$s-2"
 check 'backup of the same name: untouched' test "$(cat "$cfg-respaldo-suji-$s/mpv.conf")" = mine
+# Backups from a later date (a clock put back): the one just made is not among
+# the newest three, and still stays.
+h=$(newhome backups-later)
+cfg="$h/.config/mpv"
+printf 'volume=50\n' >"$cfg/mpv.conf"
+mkdir -p "$cfg-respaldo-suji-20310101-000000" "$cfg-respaldo-suji-20310102-000000" "$cfg-respaldo-suji-20310103-000000"
+SUJI_TEST_STAMP=$s run "$h" --yes --action install
+check 'backups of a later date: the one just made stays' test -f "$cfg-respaldo-suji-$s/mpv.conf"
+check 'backups of a later date: those stay too' is "$(backups "$cfg")" 4
 
 # --- interfaces set aside -----------------------------------------------------------------------
 

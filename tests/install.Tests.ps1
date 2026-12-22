@@ -70,12 +70,16 @@ function Test-Case {
     catch {
         $script:Failed++
         Write-Host ('FAIL ' + $Name) -ForegroundColor Red
-        # On GitHub Actions also an annotation, readable without the log.
-        # Escaped as GitHub asks: % first, then CR and LF.
+        $detail = $_.Exception.Message + ' (line ' + $_.InvocationInfo.ScriptLineNumber + ')'
+        # On GitHub Actions also an annotation, readable without the log: the
+        # name and the detail, its start and end if long (expected/got come
+        # last), escaped as GitHub asks: % first, then CR and LF.
         if ($env:GITHUB_ACTIONS -eq 'true') {
-            Write-Host ('::error title=install.Tests.ps1::' + $Name.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A'))
+            $text = $Name + ': ' + $detail
+            if ($text.Length -gt 1000) { $text = $text.Substring(0, 400) + ' [...] ' + $text.Substring($text.Length - 600) }
+            Write-Host ('::error title=install.Tests.ps1::' + $text.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A'))
         }
-        Write-Host ('     ' + $_.Exception.Message + ' (line ' + $_.InvocationInfo.ScriptLineNumber + ')') -ForegroundColor Red
+        Write-Host ('     ' + $detail) -ForegroundColor Red
     }
 }
 
@@ -144,6 +148,14 @@ function Test-Exists {
     return (Test-Path -LiteralPath $Path)
 }
 
+# The strings of the pipeline sorted ordinally: Sort-Object follows the culture,
+# and Windows PowerShell 5.1 (NLS) all but ignores '-' when it compares.
+function Sort-Ordinal {
+    $a = [string[]]@($input)
+    [System.Array]::Sort($a, [System.StringComparer]::Ordinal)
+    return $a
+}
+
 # Every file under $Dir as "relative/path=sha256", sorted: to compare two trees.
 function Get-TreeState {
     param([string]$Dir)
@@ -152,7 +164,7 @@ function Get-TreeState {
     $out = @(Get-ChildItem -LiteralPath $Dir -Recurse -Force | ForEach-Object {
             $rel = $_.FullName.Substring($full.Length + 1).Replace('\', '/')
             if ($_.PSIsContainer) { $rel + '/' } else { $rel + '=' + (Get-SujiFileSha256 $_.FullName) }
-        } | Sort-Object)
+        } | Sort-Ordinal)
     return [string]::Join("`n", $out)
 }
 
@@ -573,7 +585,7 @@ Test-Case 'backup: only what suji may touch, at its relative path' {
                 ('script-opts/thumbfast.conf=' + (Get-SujiFileSha256 (P @($b, 'script-opts', 'thumbfast.conf')))),
                 'scripts/',
                 ('scripts/modernz.lua=' + (Get-SujiFileSha256 (P @($b, 'scripts', 'modernz.lua'))))
-            ) | Sort-Object))
+            ) | Sort-Ordinal))
     Assert-Equal (Get-TreeState $b) $expected 'backup contents'
     Assert-Equal (Get-TestText (P @($b, 'mpv.conf'))) "volume=50`n" 'mpv.conf as before'
     Assert-Equal (Get-TestText (P @($b, 'scripts', 'modernz.lua'))) '-- modernz' 'set-aside script as before'
@@ -591,7 +603,7 @@ Test-Case 'backups: the three newest stay, others and look-alikes are left alone
     Set-TestFile (P @($d, 'mpv-respaldo-suji-mine', 'mpv.conf')) 'not a stamp'
     Install-Test $cfg -Stamp '20260101-000000'
     Install-Test $cfg -Stamp '20260101-000000'
-    $left = @(Get-ChildItem -LiteralPath $d -Directory | ForEach-Object { $_.Name } | Sort-Object)
+    $left = @(Get-ChildItem -LiteralPath $d -Directory | ForEach-Object { $_.Name } | Sort-Ordinal)
     Assert-Equal ([string]::Join(' ', $left)) ([string]::Join(' ', @('mpv', 'mpv-respaldo-hikari-20240101-000000', 'mpv-respaldo-suji-20250104-000000',
                 'mpv-respaldo-suji-20260101-000000', 'mpv-respaldo-suji-20260101-000000-2', 'mpv-respaldo-suji-mine', 'mpv2-respaldo-suji-20240101-000000'))) 'folders left'
 }
@@ -605,9 +617,24 @@ Test-Case 'backups in the same second: after the highest number, and kept' {
     Set-TestFile (P @($cfg, 'mpv.conf')) "volume=50`n"
     foreach ($n in @(2, 3, 4)) { Set-TestFile (P @($d, ('mpv-respaldo-suji-20300101-000000-' + $n), 'mpv.conf')) 'old' }
     Install-Test $cfg -Stamp '20300101-000000'
-    $left = @(Get-ChildItem -LiteralPath $d -Directory | ForEach-Object { $_.Name } | Sort-Object)
+    $left = @(Get-ChildItem -LiteralPath $d -Directory | ForEach-Object { $_.Name } | Sort-Ordinal)
     Assert-Equal ([string]::Join(' ', $left)) 'mpv mpv-respaldo-suji-20300101-000000-3 mpv-respaldo-suji-20300101-000000-4 mpv-respaldo-suji-20300101-000000-5' 'folders left'
     Assert-Equal (Get-TestText (P @($d, 'mpv-respaldo-suji-20300101-000000-5', 'mpv.conf'))) "volume=50`n" 'the new one'
+}
+
+Test-Case 'backups: a number too long or of other digits is not a backup, and breaks nothing' {
+    $d = New-TestDir 'rotate-odd'
+    $cfg = P @($d, 'mpv')
+    Set-TestFile (P @($cfg, 'mpv.conf')) "volume=50`n"
+    $long = 'mpv-respaldo-suji-20300101-000000-99999999999'
+    $other = 'mpv-respaldo-suji-20300101-000000-' + [char]0x0661 + [char]0x0662
+    foreach ($n in @($long, $other, 'mpv-respaldo-suji-20250101-000000', 'mpv-respaldo-suji-20250102-000000', 'mpv-respaldo-suji-20250103-000000')) {
+        Set-TestFile (P @($d, $n, 'mpv.conf')) 'old'
+    }
+    Install-Test $cfg -Stamp '20300101-000000'
+    $left = @(Get-ChildItem -LiteralPath $d -Directory | ForEach-Object { $_.Name } | Sort-Ordinal)
+    $want = @('mpv', 'mpv-respaldo-suji-20250102-000000', 'mpv-respaldo-suji-20250103-000000', 'mpv-respaldo-suji-20300101-000000', $long, $other) | Sort-Ordinal
+    Assert-Equal ([string]::Join(' ', $left)) ([string]::Join(' ', @($want))) 'folders left'
 }
 
 Test-Case 'backup of the same name: a new one next to it, the old one untouched' {
