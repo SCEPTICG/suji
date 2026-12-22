@@ -51,7 +51,8 @@ local LABEL_DIM = 0.7  -- the label before a value ("Volume" in "Volume 52%")
 local COLORS = { success = "55c77a", warn = "f2b234", error = "e5534b" }
 
 -- On screen or fading out, nil: none. { label, value, kind }, or { message,
--- kind } for a suji-message, which keeps its lines in wrapped (see lines_of).
+-- kind, id } for a suji-message (id nil: none), which keeps its lines in
+-- wrapped (see lines_of).
 local card
 local tween = animation.new(0.15)
 
@@ -123,14 +124,16 @@ function M.show(label, value, kind, seconds)
     put({ label = label, value = value, kind = M.kind(kind) }, seconds)
 end
 
--- Show the text of a suji-message, from M.clean_message.
-function M.show_message(t, kind, seconds)
-    put({ message = t, kind = M.kind(kind) }, seconds)
+-- Show the text of a suji-message, from M.clean_message; id: its name for
+-- M.dismiss, or nil.
+function M.show_message(t, kind, seconds, id)
+    put({ message = t, kind = M.kind(kind), id = id }, seconds)
 end
 
--- Fade out the card of a suji-message; suji's own stays.
-function M.dismiss()
-    if not card or not card.message then return end
+-- Fade out the card of a suji-message, with id only if it has that one;
+-- suji's own stays.
+function M.dismiss(id)
+    if not card or not card.message or (id and card.id ~= id) then return end
     timer:kill()
     animation.set_target(tween, 0, mp.get_time())
     painter.request()

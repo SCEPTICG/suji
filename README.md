@@ -264,7 +264,7 @@ The name and arguments of this message are meant to stay as they are, so scripts
 
 ## For script authors
 
-Other scripts can open menus in suji (`open-menu`, `update-menu`, `close-menu`), put their own buttons in the row (`set-button` and `button:name` in `controls`), show a card at the top (`suji-message <text> [type] [seconds]`) and take it away (`suji-message-clear`), see which menu is open (`user-data/suji/menu/type`), know how high the controls reach (`user-data/suji/margins`) and tell that suji is loaded. The messages, the JSON of a menu, the icon names and two examples are in [`docs/api.md`](docs/api.md). That API is at 0.x and may still change.
+Other scripts can open menus in suji (`open-menu`, `update-menu`, `close-menu`), put their own buttons in the row (`set-button` and `button:name` in `controls`), show a card at the top (`suji-message <text> [type] [seconds] [id]`) and take it away (`suji-message-clear [id]`), see which menu is open (`user-data/suji/menu/type`), know how high the controls reach (`user-data/suji/margins`) and tell that suji is loaded. The messages, the JSON of a menu, the icon names and two examples are in [`docs/api.md`](docs/api.md). That API is at 0.x and may still change.
 
 ## Requirements
 

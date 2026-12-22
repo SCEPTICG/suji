@@ -528,6 +528,75 @@ mp.send("suji-message-clear")
 T.eq(#mp.osd, n_osd, "clear after its seconds: the text there now is of another script")
 T.eq(mp.active_timers(), 0, "no timers at rest")
 
+-- The id: clear with one takes away only what came with it.
+start()
+local function up(...) -- a fresh card, on screen
+    mp.send("suji-message", ...)
+    mp.advance(0.5)
+end
+local function clear(...) mp.send("suji-message-clear", ...); mp.advance(0.5); return notices().shown() end
+up("Loading", "", "", "hikari")
+T.check(has(card_text(), "Loading") and has(card_text(), "&HFFFFFF&\\1a&H00&\\p3"), "an empty type is info")
+T.eq(clear("other"), true, "clear with another id: it stays")
+T.eq(clear("hikari"), false, "clear with its id: gone")
+up("Loading", "", "", "hikari")
+mp.advance(1.5)
+T.eq(notices().shown(), false, "empty seconds: message_duration")
+up("Loading", nil, "600", "hikari")
+T.eq(clear(), false, "clear without id: a card with one goes too")
+up("Loading", nil, "600", "hikari")
+T.eq(clear(""), false, "an empty id is none")
+up("Loading", nil, "600")
+T.eq(clear("hikari"), true, "clear with an id: a card without one stays")
+up("Loading", nil, "600", "hikari")
+up("Another", nil, "600", "fansubs")
+T.eq(clear("hikari"), true, "replaced by another script's: that one stays")
+T.check(has(card_text(), "Another"), "and it is the other one")
+T.eq(clear("fansubs"), false, "which goes with its own id")
+base("volume", 100)
+up("Loading", nil, "600", "hikari")
+set("volume", 107)
+T.eq(clear("hikari"), true, "replaced by suji's own: it stays")
+wait_gone()
+n_logs = #mp.logs
+up("Loading", nil, "600", "bad id")
+T.eq(notices().shown(), true, "a bad id: the card all the same")
+T.eq(#mp.logs, n_logs + 1, "and one warning")
+T.eq(clear("bad id"), true, "clear with a bad id: nothing goes")
+T.eq(clear(("x"):rep(65)), true, "nor with one too long")
+T.eq(#mp.logs, n_logs + 3, "a warning each")
+T.eq(clear(), false, "it had no id: a plain clear takes it")
+mp.set_opts({ messages = false })
+up("Loading", nil, "600", "hikari")
+n_osd = #mp.osd
+clear("other")
+T.eq(#mp.osd, n_osd, "mpv's text, another id: it stays")
+clear("bad id")
+T.eq(#mp.osd, n_osd, "a bad id: it stays")
+clear("hikari")
+T.eq(mp.osd[n_osd + 1] and mp.osd[n_osd + 1][1], "", "its id: it goes")
+up("Loading", nil, "600")
+n_osd = #mp.osd
+clear("hikari")
+T.eq(#mp.osd, n_osd, "mpv's text without an id: an id leaves it")
+up("Loading", nil, "600", "hikari")
+up("Another", nil, "600", "fansubs")
+n_osd = #mp.osd
+clear("hikari")
+T.eq(#mp.osd, n_osd, "replaced by another script's: it stays")
+clear()
+T.eq(#mp.osd, n_osd + 1, "clear without id: any")
+
+-- A long address goes to the next line, and is whole when it fits.
+start()
+local url = "https://example.org/" .. ("abcdefghi/"):rep(8) -- 100 characters
+up("Could not open " .. url, "error")
+local lines = {}
+for l in (card_text() .. "\n"):gmatch("\\an4[^\n]*}([^}\n]*)\n") do lines[#lines + 1] = l end
+T.eq(#lines, 3, "a long address: three lines")
+T.eq(lines[1], "Could not open", "it starts on its own line")
+T.eq((lines[2] or "") .. (lines[3] or ""), url, "and is there whole")
+
 -- Below the title while the title is on screen.
 start()
 mp.fire("media-title", "A title long enough to reach the middle of the window and well past it, really long")

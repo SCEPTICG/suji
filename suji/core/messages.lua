@@ -97,7 +97,8 @@ local function clean_button(name, def)
     return f
 end
 
--- A name of set-button or an id of show-action: letters, digits, _ and -.
+-- A name of set-button or an id of show-action or suji-message: letters,
+-- digits, _ and -.
 local function good_name(name)
     return type(name) == "string" and #name <= controls.MAX_NAME and name:match("^[%w_%-]+$") ~= nil
 end
@@ -192,27 +193,44 @@ on("hide-action", function(id)
     if id == nil or id == "" then actions.hide() elseif type(id) == "string" then actions.hide(id) end
 end)
 
-local osd_until = -math.huge -- when the last text given to mp.osd_message goes
+-- When the last text given to mp.osd_message goes, and its id.
+local osd_until, osd_id = -math.huge, nil
 
--- suji-message <text> [type] [seconds]: a notice. While suji is turned off
--- or messages=no, mpv shows the text instead, so it is never lost; in
--- picture in picture, which has no cards, only an error.
-on("suji-message", function(t, kind, seconds)
+-- The id of suji-message and suji-message-clear: nil when there is none,
+-- false after a warning when it is a bad one.
+local function message_id(what, id)
+    if id == nil or id == "" then return nil end
+    if good_name(id) then return id end
+    warn(("%s: bad id '%s' (letters, digits, _ and -, at most %d)"):format(
+        what, draw.printable(id, 64), controls.MAX_NAME))
+    return false
+end
+
+-- suji-message <text> [type] [seconds] [id]: a notice; a bad id counts as
+-- none. While suji is turned off or messages=no, mpv shows the text
+-- instead, so it is never lost; in picture in picture, which has no cards,
+-- only an error.
+on("suji-message", function(t, kind, seconds, id)
     local s = notices.clean_message(t)
     if not s then return warn("suji-message: no text, ignored") end
     seconds = notices.seconds(seconds)
+    id = message_id("suji-message", id) or nil
     if not (opts.enabled and opts.messages) or (state.pip and kind == "error") then
-        osd_until = mp.get_time() + seconds
+        osd_until, osd_id = mp.get_time() + seconds, id
         return mp.osd_message(s, seconds)
     end
-    notices.show_message(s, kind, seconds)
+    notices.show_message(s, kind, seconds, id)
 end)
 
--- suji-message-clear: takes away what suji-message put on screen, the card
--- or mpv's text. mpv's only while it can still be there: after that, a text
--- on screen is of another script.
-on("suji-message-clear", function()
-    notices.dismiss()
+-- suji-message-clear [id]: takes away what suji-message put on screen, the
+-- card or mpv's text; with id, only what came with that id. mpv's
+-- only while it can still be there: after that, a text on screen is of
+-- another script.
+on("suji-message-clear", function(id)
+    id = message_id("suji-message-clear", id)
+    if id == false then return end
+    notices.dismiss(id)
+    if id and osd_id ~= id then return end
     if mp.get_time() < osd_until then mp.osd_message("", 0) end
     osd_until = -math.huge
 end)

@@ -677,6 +677,16 @@ T.check(has(SPAIN), "lang spa, as in Matroska files: the flag of Spain")
 for i = 1, 10 do T.eq(title_x("Item" .. i), plain_x + 28, "Item" .. i .. ": in line, flag or not") end
 T.eq(select(2, painted():gsub(JP, "")), 1, "a list with a code is no code: one flag of Japan")
 T.eq(#mp.logs, logs, "wrong, unknown and too long codes: no word in the log")
+-- In any case, and with regions and scripts.
+send("update-menu", T.json(lang_menu({ "JA" })))
+T.check(has(JP), "lang JA: capitals too")
+send("update-menu", T.json(lang_menu({ "es-ES" })))
+T.check(has(SPAIN), "lang es-ES: the flag of Spain")
+for _, c in ipairs({ { "pt", "pt" }, { "zh-hans", "cn" }, { "zh-Hans", "cn" }, { "zh-HK" } }) do
+    local left = menu().clean(lang_menu({ c[1] }), false).items[1].left
+    T.eq(left and left(0, 10, 20, 1), c[2] and require("core.flags").ass(c[2], 0, 10, 20, 1),
+        "lang " .. c[1] .. ": " .. (c[2] or "no flag"))
+end
 -- update-menu brings and takes the flags.
 send("update-menu", T.json(lang_menu({ "pt-BR", "xx" })))
 T.check(not has(JP), "update-menu: the old flags go")

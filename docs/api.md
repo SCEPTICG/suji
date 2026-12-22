@@ -22,8 +22,8 @@ From Lua, `mp.commandv("script-message-to", "suji", ...)`.
 | `set-button` | `<name> <json>` | Creates or changes a button (see [Buttons](#buttons)). |
 | `show-action` | `<id> <json>` | Shows an action button, or changes it (see [Action buttons](#action-buttons)). |
 | `hide-action` | `[id]` | Hides that action button; with no `id`, all of them. |
-| `suji-message` | `<text> [type] [seconds]` | Shows a card with the text at the top of the window (see [suji-message](#suji-message)). |
-| `suji-message-clear` | | Takes that card away (see [suji-message-clear](#suji-message-clear)). suji 0.10.0 or newer. |
+| `suji-message` | `<text> [type] [seconds] [id]` | Shows a card with the text at the top of the window (see [suji-message](#suji-message)). |
+| `suji-message-clear` | `[id]` | Takes that card away (see [suji-message-clear](#suji-message-clear)). suji 0.10.0 or newer. |
 | `set-title` | `<series> <episode> [<name>]` | The title, see the README. `<name>`, optional, is the name of the episode: shown in grey after it, on its line. With two arguments, the title is as before. |
 
 `open-menu` and `update-menu` differ in how the change looks: `open-menu` unfolds the menu from its button, `update-menu` swaps the items at once and keeps the scroll, so it suits a menu whose data changes while it is open. An `open-menu` with the type of a menu that a script opened and is still open works like `update-menu`.
@@ -180,7 +180,7 @@ Each `show-action` replaces all the fields of that button: send all of them each
 A card at the top centre of the window with a short text, the way suji shows the volume or the speed when a key changes them (see the README). For "Saved", "Palette: Warm", "Could not load the file".
 
 ```
-script-message-to suji suji-message <text> [type] [seconds]
+script-message-to suji suji-message <text> [type] [seconds] [id]
 ```
 
 ```lua
@@ -192,6 +192,9 @@ mp.commandv("script-message-to", "suji", "suji-message", "Palette: Warm", "succe
 | `text` | Required. At most 300 characters, the rest is cut, in at most three lines. Tabs become spaces and other control characters show as `?`. |
 | `type` | `info` (the default), `success`, `warn` or `error`: the colour of the stripe on the left of the card, the accent colour for `info`, then green, amber and red. Any other value counts as `info`. |
 | `seconds` | How long it stays, from 0.1 to 600: more counts as 600. Without it, or with 0, a negative number or something that is not a number, the user's `message_duration` (1.5). |
+| `id` | A name for the message, so that `suji-message-clear` can take away only yours. Use the name of your script (`mp.get_script_name()`). It follows the rules of a `set-button` name: letters, digits, `_` and `-`, at most 64 of them. With any other id the card shows all the same, without an id, and there is a warning. suji 0.10.0 or newer. |
+
+An empty `type` or `seconds` counts as not given, so an id can go alone: `"suji-message", "Loading...", "", "", "myscript"`.
 
 - **Lines:** a line break in the text (`\n` or `\r\n`) starts a new line, and empty lines are left out. A line wider than 560 px at scale 1, or than the window, goes on in the next one, from a space; a word wider than a whole line, or a text without spaces, as in Japanese, is cut between characters. What does not fit in three lines is left out, with "…" at the end.
 - **One card at a time:** a new message replaces the one on screen at once. Nothing is queued. suji's own cards do it too: if the user changes the volume while a long message is up, the volume takes its place and the message does not come back. Send it again if it still matters.
@@ -204,14 +207,22 @@ mp.commandv("script-message-to", "suji", "suji-message", "Palette: Warm", "succe
 ### suji-message-clear
 
 ```
-script-message-to suji suji-message-clear
+script-message-to suji suji-message-clear [id]
 ```
 
-Takes away the card of a `suji-message`, whichever script sent it, with the usual fade. Useful with a long one: show "Loading..." for 600 seconds and clear it when the work is done.
+Takes away the card of a `suji-message`, with the usual fade. With an `id`, only if the card on screen came with that id; without one, whichever script sent it. So send your id, and you never take away the message of another script. Useful with a long one:
+
+```lua
+local me = mp.get_script_name()
+mp.commandv("script-message-to", "suji", "suji-message", "Loading...", "info", "600", me)
+-- and when the work is done:
+mp.commandv("script-message-to", "suji", "suji-message-clear", me)
+```
 
 - suji's own cards (the volume, a track...) stay.
-- With nothing on screen it does nothing, without a warning.
-- If suji passed the text to mpv's own OSD, it is taken away too, but only until its seconds are over. mpv has a single text there: if another script has written its own in the meantime, that one goes.
+- With nothing on screen, or a card with another id or none, it does nothing, without a warning.
+- An id that is not valid takes nothing away, with a warning.
+- If suji passed the text to mpv's own OSD, it is taken away too, with the same rules for the id, but only until its seconds are over. mpv has a single text there: if another script has written its own in the meantime, that one goes.
 
 suji sets `osd-level=0` while `messages=yes` (the default), which silences mpv's messages about properties, but `mp.osd_message` and `show-text` from your script still show as before. A script that already uses them can keep them; `suji-message` only makes them look like the rest of suji. Two things do change for a script: setting a property that suji reports (the volume, a track, a delay...; the list is in the README) now brings a card up, also with `mp.set_property`, and a seek of your own (skipping an opening by itself, say) brings suji's controls up for a moment.
 
@@ -298,10 +309,10 @@ end)
 New in suji 0.10.0, so ask for it with `suji_at_least(0, 10, 0)` before you count on any of these:
 
 - `lang` in the items of a menu ([Flags](#flags)).
-- `suji-message` with several lines, up to 300 characters and up to 600 seconds, and errors in picture in picture.
+- `suji-message` with several lines, up to 300 characters and up to 600 seconds, with an `id`, and errors in picture in picture.
 - `suji-message-clear`.
 
-Sending them to an older suji does no harm: it ignores `lang` and `suji-message-clear`, shows the text in one line and takes the card away after 60 seconds at most.
+Sending them to an older suji does no harm: it ignores `lang`, the `id` and `suji-message-clear`, shows the text in one line and takes the card away after 60 seconds at most.
 
 ## Icons
 
