@@ -3,7 +3,8 @@
 -- what mpv itself shows. At start suji must have set osd-level=0. Then F1,
 -- bound in the test's input.conf to "add volume 7", must give suji's
 -- notice and not mpv's "Volume: 107%" (run.sh reads both); a message of
--- this script with mp.osd_message must still show; a seek with a key
+-- this script with mp.osd_message must still show; a suji-message of
+-- several lines and suji-message-clear must not fail; a seek with a key
 -- (RIGHT, mpv's default binding) must bring suji's controls up (suji says
 -- so with debug=yes); messages=no and yes at run time must give the level
 -- back and take it again; and when mpv quits the level must be back.
@@ -40,6 +41,11 @@ after(1.5, function()
 end)
 after(0.1, function() mp.commandv("keypress", "F1") end)
 after(0.5, function() mp.osd_message("other-script-osd", 2) end)
+-- Three lines, measured by libass, and taken away.
+after(0.2, function()
+    mp.commandv("script-message-to", "suji", "suji-message", "One\n" .. ("words "):rep(40), "success", "600")
+end)
+after(0.3, function() mp.commandv("script-message-to", "suji", "suji-message-clear") end)
 after(0.5, function() mp.commandv("keypress", "RIGHT") end)
 after(0.5, function() mp.commandv("change-list", "script-opts", "append", "suji-messages=no") end)
 after(0.2, function()

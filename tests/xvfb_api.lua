@@ -47,7 +47,7 @@ mp.observe_property("user-data/suji/menu/type", "native", function(_, v) types[#
 mp.add_key_binding(nil, "open-menu", function()
     local items = {}
     for i = 1, 3 do
-        items[i] = { title = "Entry " .. i, value = { "script-message-to", NAME, "picked", tostring(i) } }
+        items[i] = { title = "Entry " .. i, lang = i == 1 and "ja" or nil, value = { "script-message-to", NAME, "picked", tostring(i) } }
     end
     mp.commandv("script-message-to", "suji", "open-menu", utils.format_json({ type = "xvfb-api", items = items }))
 end)

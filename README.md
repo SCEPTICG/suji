@@ -115,7 +115,7 @@ At the top left suji shows the title, with the controls: mpv's `media-title`, or
 
 ## Messages
 
-suji shows its own messages instead of mpv's. When a key changes something, a card comes up at the top centre of the window for a moment (`message_duration`, 1.5 seconds): "Volume 52%", "Speed 1.25×", "Subtitles English". A new card replaces the one on screen at once. When a key seeks, the controls come up as if the mouse had moved, instead of mpv's bar. What you change on suji itself (the volume slider, a menu) gets no card: you see it there already. In picture in picture there are no cards.
+suji shows its own messages instead of mpv's. When a key changes something, a card comes up at the top centre of the window for a moment (`message_duration`, 1.5 seconds): "Volume 52%", "Speed 1.25×", "Subtitles English". A new card replaces the one on screen at once. When a key seeks, the controls come up as if the mouse had moved, instead of mpv's bar. What you change on suji itself (the volume slider, a menu) gets no card: you see it there already. In picture in picture there are no cards; an error of another script shows as mpv's own text.
 
 The cards cover what mpv's default keys change and mpv would report:
 
@@ -163,7 +163,7 @@ Each menu opens upwards above the timeline, in line with its button. A button wi
 - **Speed:** the playback speeds from 0.25× to 4×. Away from 1×, the button shows the speed in its corner. Shown whenever a file is loaded.
 - **More:** the video track and the editions when there is a choice (a new edition restarts playback), *Open from clipboard* (mpv 0.40 or newer) and *Size*. Shown whenever a file is loaded.
 
-In the subtitle and audio menus, a track is named by its title; one without a title, by its language, in English ("Japanese", "Spanish (Latin America)", "Chinese (Traditional)"); one with neither, "Track 3". The language goes on the right when the title is something else, with `forced`, `default` and `external`. Before each track whose language suji knows there is a small flag, drawn by suji: the United Kingdom for English, Portugal for Portuguese, Spain for Spanish, Mexico for Latin American Spanish, Saudi Arabia for Arabic, and the main country of the language for the others (simplified to read at the size of the text). A language with no clear country (Latin, Esperanto, Catalan) has a name and no flag; a track tagged as undetermined or with several languages is named as one without a language; a code suji does not know shows as it is. `track_flags=no` leaves the names and takes the flags away.
+In the subtitle and audio menus, a track is named by its title; one without a title, by its language, in English ("Japanese", "Spanish (Latin America)", "Chinese (Traditional)"); one with neither, "Track 3". The language goes on the right when the title is something else, with `forced`, `default` and `external`. Before each track whose language suji knows there is a small flag, drawn by suji: the United Kingdom for English, Portugal for Portuguese, Spain for Spanish, Mexico for Latin American Spanish, Saudi Arabia for Arabic, and the main country of the language for the others (simplified to read at the size of the text). A language with no clear country (Latin, Esperanto, Catalan) has a name and no flag; a track tagged as undetermined or with several languages is named as one without a language; a code suji does not know shows as it is. `track_flags=no` leaves the names and takes the flags away. The menus of other scripts can have flags too, and the option also turns those off.
 
 Click an entry to choose it; the active one has a thin mark on its left. The wheel scrolls a long list, and the arrow keys and Enter work too. A menu closes after a choice, with a click anywhere outside it (that click does nothing else) or with Esc. While a menu is open the controls stay on screen.
 
@@ -210,7 +210,7 @@ All options, with their defaults and what they do, are in [`docs/suji.conf`](doc
 | `thumbnails` | `yes` | thumbnails on the timeline, made by thumbfast (see [Thumbnails](#thumbnails)) |
 | `messages` | `yes` | suji's own messages instead of mpv's (see [Messages](#messages)) |
 | `message_duration` | `1.5` | seconds a card stays on screen |
-| `track_flags` | `yes` | a flag before each track whose language suji knows, in the menus |
+| `track_flags` | `yes` | a flag before each track whose language suji knows, in the menus, and before the items other scripts give a language |
 | `reverse_volume_wheel` | `no` | the wheel over the volume the other way round, for macOS natural scrolling |
 | `debug` | `no` | log to the mpv console |
 
@@ -264,7 +264,7 @@ The name and arguments of this message are meant to stay as they are, so scripts
 
 ## For script authors
 
-Other scripts can open menus in suji (`open-menu`, `update-menu`, `close-menu`), put their own buttons in the row (`set-button` and `button:name` in `controls`), show a card at the top (`suji-message <text> [type] [seconds]`), see which menu is open (`user-data/suji/menu/type`), know how high the controls reach (`user-data/suji/margins`) and tell that suji is loaded. The messages, the JSON of a menu, the icon names and two examples are in [`docs/api.md`](docs/api.md). That API is at 0.x and may still change.
+Other scripts can open menus in suji (`open-menu`, `update-menu`, `close-menu`), put their own buttons in the row (`set-button` and `button:name` in `controls`), show a card at the top (`suji-message <text> [type] [seconds]`) and take it away (`suji-message-clear`), see which menu is open (`user-data/suji/menu/type`), know how high the controls reach (`user-data/suji/margins`) and tell that suji is loaded. The messages, the JSON of a menu, the icon names and two examples are in [`docs/api.md`](docs/api.md). That API is at 0.x and may still change.
 
 ## Requirements
 
