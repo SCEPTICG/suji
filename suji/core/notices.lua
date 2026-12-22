@@ -73,10 +73,14 @@ end
 
 -- The text of a suji-message: as M.clean, but of at most MAX_MESSAGE
 -- characters, and its line breaks stay, as "\n", without empty lines; at
--- most MAX_LINES of them, the last one with "…" if there were more.
+-- most MAX_LINES lines. "…" at the end, counted too, when text was left out.
 function M.clean_message(t)
     if type(t) ~= "string" then return nil end
-    t = text.prefix(t:sub(1, 4 * M.MAX_MESSAGE), M.MAX_MESSAGE):gsub("\r\n", "\n"):gsub("[\r\t]", " ")
+    local head = text.prefix(t, M.MAX_MESSAGE)
+    if t:find("[^ \r\n\t]", #head + 1) then
+        head = text.prefix(t, M.MAX_MESSAGE - 1):gsub("[ \r\n\t]+$", "") .. "\226\128\166"
+    end
+    t = head:gsub("\r\n", "\n"):gsub("[\r\t]", " ")
     local lines = {}
     for line in t:gmatch("[^\n]+") do
         line = draw.printable(line):match("^ *(.-) *$")

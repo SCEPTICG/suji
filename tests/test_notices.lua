@@ -72,7 +72,12 @@ T.eq(N.clean_message("one\r\ntwo\n\n  \nthree\tx"), "one\ntwo\nthree x", "clean_
 T.eq(N.clean_message("a\nb\nc\nd"), "a\nb\nc\226\128\166", "clean_message: a fourth line is left out, with …")
 T.eq(N.clean_message("a\nb\nc\n \n"), "a\nb\nc", "clean_message: an empty fourth one is nothing left out")
 T.eq(N.clean_message("a\27[1m\nb\226\128\174"), "a?[1m\nb???", "clean_message: control characters and bidi show as ?")
-T.eq(N.clean_message(("\195\169"):rep(400)), ("\195\169"):rep(300), "clean_message: at most 300 characters, whole")
+T.eq(N.clean_message(("\195\169"):rep(300)), ("\195\169"):rep(300), "clean_message: 300 characters, whole")
+T.eq(N.clean_message(("\195\169"):rep(301)), ("\195\169"):rep(299) .. "\226\128\166", "clean_message: 301: 299 and …")
+T.eq(N.clean_message(("a"):rep(300) .. (" \n"):rep(50)), ("a"):rep(300), "clean_message: only spaces past 300: nothing left out")
+T.eq(N.clean_message(("a"):rep(290) .. (" \n"):rep(10) .. "b"), ("a"):rep(290) .. "\226\128\166",
+    "clean_message: … right after the text, not on a line of its own")
+T.eq(N.clean_message("a\nb\nc\n" .. ("d"):rep(400)), "a\nb\nc\226\128\166", "clean_message: too many lines and characters: one …")
 
 -- Wrapping, with every character 10 px wide.
 local text = require "core.text"
@@ -596,6 +601,12 @@ for l in (card_text() .. "\n"):gmatch("\\an4[^\n]*}([^}\n]*)\n") do lines[#lines
 T.eq(#lines, 3, "a long address: three lines")
 T.eq(lines[1], "Could not open", "it starts on its own line")
 T.eq((lines[2] or "") .. (lines[3] or ""), url, "and is there whole")
+-- Over 300 characters that fit in the lines there are: … all the same.
+start()
+mp.probe_result = { x0 = 0, x1 = 100 } -- libass says 100 px, whatever the text
+up(("i"):rep(301), nil, "600")
+T.eq(ys(), "42.0", "301 narrow characters: they fit in one line")
+T.check(has(card_text(), "}" .. ("i"):rep(299) .. "\226\128\166"), "and end in …")
 
 -- Below the title while the title is on screen.
 start()

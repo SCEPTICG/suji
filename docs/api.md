@@ -189,7 +189,7 @@ mp.commandv("script-message-to", "suji", "suji-message", "Palette: Warm", "succe
 
 | Argument | |
 | --- | --- |
-| `text` | Required. At most 300 characters, the rest is cut, in at most three lines. Tabs become spaces and other control characters show as `?`. |
+| `text` | Required. At most 300 characters in at most three lines; a longer one is cut, with "…" at the end, which counts as one of the 300. Tabs become spaces and other control characters show as `?`. |
 | `type` | `info` (the default), `success`, `warn` or `error`: the colour of the stripe on the left of the card, the accent colour for `info`, then green, amber and red. Any other value counts as `info`. |
 | `seconds` | How long it stays, from 0.1 to 600: more counts as 600. Without it, or with 0, a negative number or something that is not a number, the user's `message_duration` (1.5). |
 | `id` | A name for the message, so that `suji-message-clear` can take away only yours. Use the name of your script (`mp.get_script_name()`). It follows the rules of a `set-button` name: letters, digits, `_` and `-`, at most 64 of them. With any other id the card shows all the same, without an id, and there is a warning. suji 0.10.0 or newer. |
