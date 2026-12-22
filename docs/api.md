@@ -243,7 +243,7 @@ mp.commandv("sub-step", "1")
 mp.set_property_number("sub-delay", delay)
 ```
 
-- `seconds` is 1 by default and 5 at most: more counts as 5. Something that is not a number counts as not given.
+- `seconds` is 1 by default and 5 at most: more counts as 5. Something that is not a finite number counts as not given.
 - suji shows no cards about properties that change in that time, not later either. A card already on screen stays.
 - Everything else goes on: a `suji-message` of any type, suji's other cards (an empty clipboard, say) and the controls on a seek.
 - The changes of the user are not shown either in that time, so ask for as little as you need.
@@ -357,7 +357,8 @@ Any script, and any program connected to mpv's IPC, can send these messages, so 
 
 - A JSON text over 1 MiB is not read.
 - Broken JSON, JSON that is not an object (a list, a string...), a `type` that is not a string or is too long, `items` that is not a list, an action button without a `text` and a `suji-message` without text are ignored with one warning in the mpv console. Other fields of the wrong type are left out silently (see [The menu](#the-menu)).
-- The `text` of a `suji-message` is cut to 300 characters and three lines, and it stays 600 seconds at most.
+- The `text` of a `suji-message` is cut to 300 characters and three lines, and it stays 600 seconds at most. Only its first 4 KiB are read.
+- After 1000 different `lang` codes in one menu, new ones get no flag.
 - An item never carries a function: only `value` runs anything.
 - Warnings are limited to 20 every 10 seconds, so a script that sends messages without stopping does not fill the log.
 - Scripts are not kept apart from each other: any of them can replace, update or close a menu another one opened, or change its button or action button, by using the same `type`, name or id.

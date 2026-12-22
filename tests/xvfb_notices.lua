@@ -4,9 +4,8 @@
 -- bound in the test's input.conf to "add volume 7", must give suji's
 -- notice and not mpv's "Volume: 107%" (run.sh reads both); a message of
 -- this script with mp.osd_message must still show; a suji-message of
--- several lines and suji-message-clear must not fail; a walk
--- with sub-step gives cards of sub-delay, and none after suji-quiet; a seek
--- with a key
+-- several lines and suji-message-clear must not fail; a walk with sub-step
+-- gives cards of sub-delay, and none after suji-quiet; a seek with a key
 -- (RIGHT, mpv's default binding) must bring suji's controls up (suji says
 -- so with debug=yes); messages=no and yes at run time must give the level
 -- back and take it again; and when mpv quits the level must be back.
