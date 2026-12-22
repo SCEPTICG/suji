@@ -1,4 +1,5 @@
--- Small flags for the languages of tracks (core/languages.lua), drawn with
+-- Small flags for the languages of tracks and of menu items
+-- (core/languages.lua), drawn with
 -- ASS vectors like the icons: no images, no fonts. Each one is simplified
 -- to read at the size of text: no coats of arms, no writing and no fine
 -- detail (the stars of the United States and the emblems of Spain and
@@ -201,6 +202,12 @@ function M.ass(code, x0, cy, w, op)
         end
     end
     return table.concat(out, "\n")
+end
+
+-- A function that draws flag code, for the left of a menu item
+-- (core/menu.lua).
+function M.drawing(code)
+    return function(x0, cy, w, op) return M.ass(code, x0, cy, w, op) end
 end
 
 return M

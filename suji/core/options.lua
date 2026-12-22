@@ -20,7 +20,8 @@ local DEFAULTS = {
                            -- (core/osd.lua); no = mpv's, as without suji
     message_duration = 1.5, -- seconds a notice stays (core/notices.lua)
     track_flags = true,    -- the flag of the language before the tracks
-                           -- in the menus (core/flags.lua); no = the name only
+                           -- in the menus, and before the items of other
+                           -- scripts with lang (core/flags.lua); no = none
     reverse_volume_wheel = false, -- the wheel over the volume the other way,
                            -- for macOS natural scrolling (modules/volume.lua)
     debug = false,         -- log sizes and scale to the mpv console

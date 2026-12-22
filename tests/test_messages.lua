@@ -655,6 +655,66 @@ T.eq(alpha_of("A"), "00", "it shrinks beside the menu: full opacity again")
 send("close-menu")
 title.zone = zone
 
+-- lang: a flag before the title --------------------------------------------------
+start()
+local JP, SPAIN = "&H2D00BC&", "&H00BFF1&" -- the red of Japan, the yellow of Spain
+local function has(part) return painted():find(part, 1, true) ~= nil end
+-- Where the title of an item starts.
+local function title_x(t) return tonumber((painted() .. "\n"):match("\\pos%(([%d.]+),[%d.]+%)[^\n]*}" .. t .. "\n")) end
+local function lang_menu(langs)
+    local t = {}
+    for i = 1, #langs do t[i] = { title = "Item" .. i, lang = langs[i] or nil } end
+    return { type = "langs", items = t }
+end
+open(lang_menu({ false, false }))
+local plain_x = title_x("Item1")
+T.check(plain_x ~= nil and title_x("Item2") == plain_x, "no lang: no room for a flag")
+send("close-menu")
+local logs = #mp.logs
+open(lang_menu({ "ja", false, "spa", "tlh", ("x"):rep(36), "la", 7, { "ja" }, true, "" }))
+T.check(has(JP), "lang ja: the flag of Japan")
+T.check(has(SPAIN), "lang spa, as in Matroska files: the flag of Spain")
+for i = 1, 10 do T.eq(title_x("Item" .. i), plain_x + 28, "Item" .. i .. ": in line, flag or not") end
+T.eq(select(2, painted():gsub(JP, "")), 1, "a list with a code is no code: one flag of Japan")
+T.eq(#mp.logs, logs, "wrong, unknown and too long codes: no word in the log")
+-- update-menu brings and takes the flags.
+send("update-menu", T.json(lang_menu({ "pt-BR", "xx" })))
+T.check(not has(JP), "update-menu: the old flags go")
+T.eq(title_x("Item2"), plain_x + 28, "update-menu with lang: room for the flag")
+send("update-menu", T.json(lang_menu({ "xx", "la", 7, ("j"):rep(36) })))
+T.eq(title_x("Item1"), plain_x, "only codes without a flag: no room")
+send("close-menu")
+-- Past the items the width is estimated from.
+local long = {}
+for i = 1, 300 do long[i] = false end
+long[250] = "ja"
+local def = lang_menu(long)
+open(def)
+T.eq(title_x("Item1"), plain_x + 28, "a flag at item 250: room from the first one")
+def.selected_index = 250
+send("close-menu")
+open(def)
+T.check(has(JP), "and it is drawn")
+T.eq(title_x("Item250"), title_x("Item249"), "in line with the others")
+send("close-menu")
+-- The option.
+mp.set_opts({ track_flags = false })
+open(lang_menu({ "ja", "spa" }))
+T.check(not has(JP) and not has(SPAIN), "track_flags=no: no flags")
+T.eq(title_x("Item1"), plain_x, "track_flags=no: no room")
+send("close-menu")
+-- 50 000 items with a flag: the codes are looked up once each.
+mp.set_opts({ track_flags = true })
+local languages, lookups = require "core.languages", 0
+local lookup = languages.lookup
+languages.lookup = function(code) lookups = lookups + 1; return lookup(code) end
+local many = { type = "many", items = {} }
+for i = 1, 50000 do many.items[i] = { title = "Item" .. i, lang = i % 2 == 0 and "ja" or "zz" } end
+local clean = menu().clean(many, false)
+languages.lookup = lookup
+T.eq(#clean.items, 50000, "50 000 items with lang")
+T.eq(lookups, 2, "two codes: two lookups")
+
 -- Icons ------------------------------------------------------------------------
 local icons = require "core.icons"
 local names = icons.names()

@@ -26,19 +26,22 @@
 --   { type, title?, items, selected_index?, keep_open? }
 -- An item:
 --   { title, hint?, icon?, value?, active?, selectable?, muted?, italic?,
---     bold?, separator?, keep_open?, align? }
+--     bold?, separator?, keep_open?, align?, lang? }
 -- value is the mpv command run on a choice: a list of strings goes to
 -- mp.commandv, a string to mp.command. An item with no value and
 -- selectable = false is a group header. Everything is checked and cut by
 -- M.clean before it is kept; the texts of an item are made printable when
 -- it is first drawn (a list can hold thousands), and escaped for ASS.
+-- lang is a language code, as those of the tracks: the item gets the flag
+-- of that language before its title (core/languages.lua, core/flags.lua),
+-- with track_flags; one that is no code, or has no flag, gets none.
 --
 -- Two more fields are only for suji's own modules: action, a function run
 -- on a choice instead of value (to read the clipboard at that moment, for
 -- example), and left, a function left(x0, cy, w, opacity) that returns
 -- ASS for a small drawing w px wide before the title (the flag of a
--- track's language); a menu with one leaves that room in every item, so
--- the titles stay in line. M.clean keeps them only for a trusted caller,
+-- track's language, or of lang); a menu with one leaves that room in every
+-- item, so the titles stay in line. M.clean keeps them only for a trusted caller,
 -- which ctx.open_menu is; a menu that comes from another script as JSON
 -- is cleaned untrusted, and JSON cannot hold a function anyway.
 --
@@ -56,6 +59,8 @@ local opts = require "core.options"
 local draw = require "core.draw"
 local text = require "core.text"
 local icons = require "core.icons"
+local languages = require "core.languages"
+local flags = require "core.flags"
 local animation = require "core.animation"
 local painter = require "core.painter"
 local modules = require "core.modules"
@@ -117,14 +122,29 @@ function M.clean_value(v)
     return out
 end
 
-local function clean_item(it, trusted)
+-- A function that gives the drawing of the flag of a language code, or nil
+-- when there is none to draw. It remembers the codes it has seen: a long
+-- list repeats a few.
+local function flag_finder()
+    local seen = {}
+    return function(code)
+        if not opts.track_flags or type(code) ~= "string" or #code > languages.MAX then return nil end
+        if seen[code] == nil then
+            local l = languages.lookup(code)
+            seen[code] = l and l.flag and flags.drawing(l.flag) or false
+        end
+        return seen[code] or nil
+    end
+end
+
+local function clean_item(it, trusted, flag_of)
     return {
         title = cut(it.title, MAX_TITLE) or "",
         hint = cut(it.hint, MAX_HINT),
         icon = type(it.icon) == "string" and #it.icon <= MAX_ICON and it.icon or nil,
         value = M.clean_value(it.value),
         action = trusted and type(it.action) == "function" and it.action or nil,
-        left = trusted and type(it.left) == "function" and it.left or nil,
+        left = trusted and type(it.left) == "function" and it.left or flag_of(it.lang),
         active = it.active == true or (type(it.active) == "number" and it.active ~= 0),
         selectable = it.selectable ~= false,
         muted = it.muted == true, italic = it.italic == true, bold = it.bold == true,
@@ -135,17 +155,17 @@ end
 
 -- Rough width in px at scale 1, from the first items: no measuring, so a
 -- long list costs nothing. Text that does not fit is cut when drawn.
+-- m.lefts, the room for left, is already known, from all the items.
 local function estimate(m)
-    local w, icon, left = 0, 0, 0
+    local w, icon, left = 0, 0, m.lefts and LEFT + 8 or 0
     for i = 1, math.min(#m.items, 200) do
         local it = m.items[i]
         local n = text.len(it.title) * SIZE + (it.hint and text.len(it.hint) * HINT_SIZE + PAD / 0.55 or 0)
         w = math.max(w, n * 0.55)
         if it.icon then icon = ICON + 8 end
-        if it.left then left = LEFT + 8 end
     end
     if m.title then w = math.max(w, text.len(m.title) * TITLE_SIZE * 0.55) end
-    m.icons, m.lefts = icon > 0, left > 0
+    m.icons = icon > 0
     return math.max(MIN_W, math.min(MAX_W, w + icon + left + 2 * PAD + 2))
 end
 
@@ -160,7 +180,7 @@ function M.clean(def, trusted, warn)
     if type(mtype) ~= "string" or #mtype > MAX_TYPE then return nil, "bad type" end
     if def.items ~= nil and type(def.items) ~= "table" then return nil, "items is not a list" end
     local src = def.items or {}
-    local items, index = {}, {}
+    local items, index, lefts, flag_of = {}, {}, false, flag_finder()
     local n = #src
     if n > M.MAX_ITEMS then
         warn(("menu %s: %d items, only the first %d are shown"):format(
@@ -169,13 +189,16 @@ function M.clean(def, trusted, warn)
     end
     for i = 1, n do
         if type(src[i]) == "table" then
-            items[#items + 1] = clean_item(src[i], trusted)
+            local it = clean_item(src[i], trusted, flag_of)
+            items[#items + 1] = it
             index[i] = #items
+            lefts = lefts or it.left ~= nil
         end
     end
     local title = cut(def.title, MAX_TITLE)
     title = title and draw.printable(text.prefix(title, MAX_TITLE))
-    local m = { type = mtype, title = title, items = items, keep_open = def.keep_open == true }
+    local m = { type = mtype, title = title, items = items, lefts = lefts,
+                keep_open = def.keep_open == true }
     -- selected_index, else the first active item, else the first.
     local sel = tonumber(def.selected_index)
     m.selected = sel and index[math.floor(sel)]

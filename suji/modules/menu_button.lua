@@ -84,11 +84,6 @@ function M.track_name(t, id)
     return title or M.track_language(t) or ("Track %d"):format(id)
 end
 
--- A function for the left of a menu item (core/menu.lua) that draws flag.
-local function flag_drawing(flag)
-    return function(x0, cy, w, op) return flags.ass(flag, x0, cy, w, op) end
-end
-
 -- The tracks of one type ("sub", "audio", "video") in track-list, as
 -- items that write the id to prop (sid, aid, vid). Title: see track_name;
 -- hint: the language when the title is not it, and the flags; on the left,
@@ -107,7 +102,7 @@ function M.track_items(list, kind, prop)
                 if t[f] == true then hint[#hint + 1] = f end
             end
             out[#out + 1] = { title = title, hint = #hint > 0 and table.concat(hint, ", ") or nil,
-                              left = opts.track_flags and flag and flag_drawing(flag) or nil,
+                              left = opts.track_flags and flag and flags.drawing(flag) or nil,
                               value = { "set", prop, ("%d"):format(id) }, active = t.selected == true }
         end
     end
