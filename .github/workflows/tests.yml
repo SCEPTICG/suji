@@ -1,0 +1,65 @@
+# The unit tests and the installer tests, on the three systems suji is
+# installed on. Nothing is really installed and there is no mpv here: the
+# tests with mpv and a virtual display run with tests/run.sh on a machine
+# that has them.
+name: tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lua 5.1 and zip
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends lua5.1 zip
+      - name: Unit tests (Lua 5.1)
+        run: sh tests/run.sh unit
+      - name: install/suji.sh
+        run: sh tests/run.sh install-sh
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The bash of macOS (3.2) and its BSD tools, as the installer meets them.
+      - name: install/suji.sh with /bin/bash
+        env:
+          SUJI_TEST_BASH: /bin/bash
+        run: |
+          /bin/bash --version | head -n 1
+          /bin/bash tests/install.test.sh
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install/suji.ps1 with PowerShell 7
+        shell: pwsh
+        run: pwsh -NoProfile -NonInteractive -File tests/install.Tests.ps1
+      # Most people run irm | iex from Windows PowerShell 5.1.
+      - name: install/suji.ps1 with Windows PowerShell 5.1
+        shell: pwsh
+        run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tests/install.Tests.ps1

@@ -10,8 +10,16 @@
 # a double click on prev and an action button test (which also need
 # xdotool) and a picture in picture test (which needs xwininfo) in a
 # virtual display.
-# Usage: tests/run.sh   (from anywhere; needs lua5.1, mpv is optional)
+# Usage: tests/run.sh [unit|install-sh|install-ps1]
+# (from anywhere; needs lua5.1, mpv is optional). With a part, only that part
+# runs (the CI runs them one by one); without one, everything.
 set -u
+part=${1:-}
+case $part in
+'' | unit | install-sh | install-ps1) ;;
+*) echo "usage: tests/run.sh [unit|install-sh|install-ps1]" >&2; exit 2 ;;
+esac
+want() { [ -z "$part" ] || [ "$part" = "$1" ]; }
 cd "$(dirname "$0")/.." || exit 1
 LUA=${LUA:-lua5.1}
 export LUA_PATH="./suji/?.lua;./tests/?.lua;;"
@@ -21,12 +29,16 @@ tmp=
 # whatever the mpv.
 MENU_ROW=pause,time,space,subtitles,audio,playlist,speed,volume,fullscreen
 
-for t in tests/test_*.lua; do
-    "$LUA" "$t" || status=1
-done
+if want unit; then
+    for t in tests/test_*.lua; do
+        "$LUA" "$t" || status=1
+    done
+fi
 
 # The macOS and Linux installer, on temporary folders (no mpv needed).
-if command -v bash >/dev/null 2>&1; then
+if ! want install-sh; then
+    :
+elif command -v bash >/dev/null 2>&1; then
     bash tests/install.test.sh || status=1
 else
     echo "install: skipped (no bash)"
@@ -36,7 +48,9 @@ fi
 # ~/.local/opt/powershell/pwsh).
 PWSH=${PWSH:-$(command -v pwsh 2>/dev/null)}
 [ -n "$PWSH" ] || [ ! -x "$HOME/.local/opt/powershell/pwsh" ] || PWSH=$HOME/.local/opt/powershell/pwsh
-if [ -n "$PWSH" ] && [ -x "$PWSH" ]; then
+if ! want install-ps1; then
+    :
+elif [ -n "$PWSH" ] && [ -x "$PWSH" ]; then
     out=$("$PWSH" -NoProfile -NonInteractive -File tests/install.Tests.ps1 2>&1)
     rc=$?
     if [ "$rc" -ne 0 ]; then
@@ -48,6 +62,7 @@ if [ -n "$PWSH" ] && [ -x "$PWSH" ]; then
 else
     echo "install.Tests.ps1: SKIPPED (no PowerShell 7: pwsh not in PATH, \$PWSH or ~/.local/opt/powershell/pwsh)"
 fi
+[ -z "$part" ] || exit $status
 
 if ! command -v mpv >/dev/null 2>&1; then
     echo "smoke: skipped (no mpv)"
