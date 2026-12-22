@@ -20,7 +20,8 @@
 -- seconds after it are left out. Nor while files change, when the tracks,
 -- the chapter and more settle by themselves: from the end of a file or
 -- the start of the next until SETTLE seconds after it plays, or after mpv
--- is left idle.
+-- is left idle. Nor while a script asks for it (suji-quiet, M.hush), for
+-- changes of its own that the user did not make.
 --
 -- No timers. Each property costs one observer (shared with the modules
 -- that watch it already, see modules.watch), only while suji holds
@@ -49,6 +50,8 @@ local loading = false     -- between files: from end-file or start-file until on
 local settled_at = -math.huge -- mp.get_time() when it played, or mpv went idle
 local key_seek = -math.huge   -- mp.get_time() of the last seek with a key
 local seek_listener
+local HUSH, MAX_HUSH = 1, 5   -- s without notices of properties: by default, at most
+local hush_until = -math.huge -- mp.get_time() when they come back
 
 -- Numbers ---------------------------------------------------------------------
 
@@ -180,10 +183,21 @@ local function quiet(now)
     return loading or now - settled_at < SETTLE or now - state.own_change < OWN
 end
 
+-- No notices of properties for seconds (HUSH when it is not a number), from
+-- now: a change in that time is never told, not even later. It only makes a
+-- hush in progress longer; 0 or less ends it. The controls on a seek and
+-- the other notices go on.
+function M.hush(seconds)
+    local n = tonumber(seconds)
+    if not n or n ~= n or n == math.huge or n == -math.huge then n = HUSH end
+    if n <= 0 then hush_until = -math.huge; return end
+    hush_until = math.max(hush_until, mp.get_time() + math.min(n, MAX_HUSH))
+end
+
 local function changed(p, first, v)
     if first.value then first.value = false; return end -- the value it had: no change
     local now = mp.get_time()
-    if v == nil or quiet(now) or (p[4] and now - key_seek > AFTER_SEEK) then return end
+    if v == nil or quiet(now) or now < hush_until or (p[4] and now - key_seek > AFTER_SEEK) then return end
     local label, value = p[3](v)
     if label then notices.show(label, value, "info", opts.message_duration) end
 end

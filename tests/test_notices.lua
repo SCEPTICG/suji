@@ -640,6 +640,76 @@ up(("i"):rep(301), nil, "600")
 T.eq(ys(), "42.0", "301 narrow characters: they fit in one line")
 T.check(has(card_text(), "}" .. ("i"):rep(299) .. "\226\128\166"), "and end in …")
 
+-- suji-quiet: no notices of properties for a moment.
+start()
+base("sub-delay", 0)
+local function quiet(...) mp.send("suji-quiet", ...) end
+-- A change dt seconds from now: does it bring a card? Then all is still again.
+local delay = 0
+local function told(dt)
+    mp.advance(dt)
+    delay = delay + 0.1
+    set("sub-delay", delay)
+    local shown = notices().shown()
+    notices().clear()
+    return shown
+end
+local function rest() quiet("0"); mp.advance(1) end
+T.eq(told(0), true, "without suji-quiet: a card")
+mp.advance(1)
+quiet()
+T.eq(mp.active_timers(), 0, "suji-quiet: no timer")
+T.eq(told(0), false, "suji-quiet: no card")
+T.eq(told(0.8), false, "nor before its second is over")
+mp.advance(0.3)
+T.eq(notices().shown(), false, "over: no late card")
+T.eq(told(0), true, "and the next change has one")
+rest()
+quiet("3")
+T.eq(told(2.8), false, "3 s: quiet at 2.8")
+T.eq(told(0.3), true, "3 s: not at 3.1")
+rest()
+quiet("100")
+T.eq(told(4.8), false, "at most 5 s: quiet at 4.8")
+T.eq(told(0.3), true, "at most 5 s: not at 5.1")
+rest()
+for _, v in ipairs({ "nan", "inf", "-inf", "soon", "" }) do
+    quiet(v)
+    T.eq(told(0.8), false, "'" .. v .. "' is 1 s: quiet at 0.8")
+    T.eq(told(0.3), true, "'" .. v .. "' is 1 s: not at 1.1")
+    rest()
+end
+for _, v in ipairs({ "0", "-2" }) do
+    quiet("5")
+    quiet(v)
+    T.eq(told(0), true, v .. " ends it")
+    rest()
+end
+quiet("4")
+quiet("1")
+T.eq(told(3.8), false, "a shorter one does not make it shorter")
+rest()
+quiet("1")
+quiet("4")
+T.eq(told(3.8), false, "a longer one makes it longer")
+rest()
+-- The rest goes on.
+quiet("5")
+for _, kind in ipairs({ "info", "error" }) do
+    say("Mine", kind)
+    T.check(has(card_text(), "Mine"), "suji-message meanwhile: " .. kind)
+end
+set("sub-delay", 9)
+T.check(has(card_text(), "Mine"), "a card on screen stays, and is not replaced")
+notices().show("Clipboard is empty", nil, "warn")
+mp.advance(0.05)
+T.check(has(card_text(), "Clipboard is empty"), "suji's other notices too")
+notices().clear()
+mp.emit("seek")
+T.eq(package.loaded["core.mouse"].target(mp.now), 1, "and the controls on a seek")
+mp.advance(5)
+T.eq(mp.active_timers(), 0, "no timers at rest")
+
 -- Below the title while the title is on screen.
 start()
 mp.fire("media-title", "A title long enough to reach the middle of the window and well past it, really long")

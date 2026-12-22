@@ -176,9 +176,13 @@ elif [ ! -s "$tmp/t.mkv" ]; then
     echo "xvfb-notices: skipped (could not make the test video)"
 else
     printf 'F1 add volume 7\n' >"$tmp/notices.conf"
+    for i in 1 2 3 4 5; do
+        printf '%s\n00:00:%s1,000 --> 00:00:%s3,000\nLine %s\n\n' "$i" "$i" "$i" "$i"
+    done >"$tmp/walk.srt"
     out=$(timeout 60 xvfb-run -a mpv --no-config --input-conf="$tmp/notices.conf" --vo=x11 --ao=null \
         --geometry=640x480 --keep-open=yes --term-osd=force --script=./suji \
         --script=tests/xvfb_notices.lua --script-opts=suji-debug=yes \
+        --script-opts-append=xvfb_notices-sub="$tmp/walk.srt" \
         --msg-level=all=no,suji=info,xvfb_notices=info,statusline=status \
         "$tmp/t.mkv" 2>&1)
     rc=$?
@@ -197,6 +201,12 @@ else
         status=1
     elif ! printf '%s\n' "$out" | grep -q 'other-script-osd'; then
         printf 'xvfb-notices: FAIL (mp.osd_message of another script did not show)\n%s\n' "$out"
+        status=1
+    elif printf '%s\n' "$out" | sed -n '/: quiet walk/,/: loud walk/p' | grep -q 'notice info: Subtitle delay'; then
+        printf 'xvfb-notices: FAIL (a card of sub-delay after suji-quiet)\n%s\n' "$out"
+        status=1
+    elif ! printf '%s\n' "$out" | sed -n '/: loud walk/,$p' | grep -q 'notice info: Subtitle delay'; then
+        printf 'xvfb-notices: FAIL (no card of sub-delay without suji-quiet)\n%s\n' "$out"
         status=1
     elif ! printf '%s\n' "$out" | grep -q '^\[suji\] seek with a key'; then
         printf 'xvfb-notices: FAIL (no controls on a seek with a key)\n%s\n' "$out"

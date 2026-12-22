@@ -4,7 +4,9 @@
 -- bound in the test's input.conf to "add volume 7", must give suji's
 -- notice and not mpv's "Volume: 107%" (run.sh reads both); a message of
 -- this script with mp.osd_message must still show; a suji-message of
--- several lines and suji-message-clear must not fail; a seek with a key
+-- several lines and suji-message-clear must not fail; a walk
+-- with sub-step gives cards of sub-delay, and none after suji-quiet; a seek
+-- with a key
 -- (RIGHT, mpv's default binding) must bring suji's controls up (suji says
 -- so with debug=yes); messages=no and yes at run time must give the level
 -- back and take it again; and when mpv quits the level must be back.
@@ -46,6 +48,22 @@ after(0.2, function()
     mp.commandv("script-message-to", "suji", "suji-message", "One\n" .. ("words "):rep(40), "success", "600")
 end)
 after(0.3, function() mp.commandv("script-message-to", "suji", "suji-message-clear") end)
+-- A walk through the subtitles with sub-step, which moves sub-delay, and
+-- back: with suji-quiet no card, without it a card (run.sh looks for both
+-- after each mark).
+local function walk(mark, before)
+    after(1.5, function()
+        msg.info("xvfb-notices: " .. mark)
+        before()
+        mp.commandv("sub-step", "1")
+        mp.commandv("sub-step", "1")
+    end)
+    after(0.2, function() msg.info("xvfb-notices: sub-delay " .. mp.get_property("sub-delay")) end)
+    after(0, function() mp.set_property_number("sub-delay", 0) end)
+end
+after(0.1, function() mp.commandv("sub-add", mp.get_opt("xvfb_notices-sub")) end)
+walk("quiet walk", function() mp.commandv("script-message-to", "suji", "suji-quiet") end)
+walk("loud walk", function() end)
 after(0.5, function() mp.commandv("keypress", "RIGHT") end)
 after(0.5, function() mp.commandv("change-list", "script-opts", "append", "suji-messages=no") end)
 after(0.2, function()

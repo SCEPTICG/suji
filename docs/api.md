@@ -24,6 +24,7 @@ From Lua, `mp.commandv("script-message-to", "suji", ...)`.
 | `hide-action` | `[id]` | Hides that action button; with no `id`, all of them. |
 | `suji-message` | `<text> [type] [seconds] [id]` | Shows a card with the text at the top of the window (see [suji-message](#suji-message)). |
 | `suji-message-clear` | `[id]` | Takes that card away (see [suji-message-clear](#suji-message-clear)). suji 0.10.0 or newer. |
+| `suji-quiet` | `[seconds]` | For a moment, suji shows no cards about properties that change (see [suji-quiet](#suji-quiet)). suji 0.10.0 or newer. |
 | `set-title` | `<series> <episode> [<name>]` | The title, see the README. `<name>`, optional, is the name of the episode: shown in grey after it, on its line. With two arguments, the title is as before. |
 
 `open-menu` and `update-menu` differ in how the change looks: `open-menu` unfolds the menu from its button, `update-menu` swaps the items at once and keeps the scroll, so it suits a menu whose data changes while it is open. An `open-menu` with the type of a menu that a script opened and is still open works like `update-menu`.
@@ -225,7 +226,33 @@ mp.commandv("script-message-to", "suji", "suji-message-clear", me)
 - An id that is not valid takes nothing away, with a warning.
 - If suji passed the text to mpv's own OSD, it is taken away too, with the same rules for the id, but only until its seconds are over. mpv has a single text there: if another script has written its own in the meantime, that one goes.
 
-suji sets `osd-level=0` while `messages=yes` (the default), which silences mpv's messages about properties, but `mp.osd_message` and `show-text` from your script still show as before. A script that already uses them can keep them; `suji-message` only makes them look like the rest of suji. Two things do change for a script: setting a property that suji reports (the volume, a track, a delay...; the list is in the README) now brings a card up, also with `mp.set_property`, and a seek of your own (skipping an opening by itself, say) brings suji's controls up for a moment.
+### suji-quiet
+
+```
+script-message-to suji suji-quiet [seconds]
+```
+
+When a property like the volume or the subtitle delay changes, suji shows a card, whoever changed it. If your script changes one only for a moment and then puts it back, the user sees a card about something they did not do. Send `suji-quiet` before you start:
+
+```lua
+-- Walk through the subtitles with sub-step, which moves sub-delay.
+mp.commandv("script-message-to", "suji", "suji-quiet")
+local delay = mp.get_property_number("sub-delay", 0)
+mp.commandv("sub-step", "1")
+-- ...
+mp.set_property_number("sub-delay", delay)
+```
+
+- `seconds` is 1 by default and 5 at most: more counts as 5. Something that is not a number counts as not given.
+- suji shows no cards about properties that change in that time, not later either. A card already on screen stays.
+- Everything else goes on: a `suji-message` of any type, suji's other cards (an empty clipboard, say) and the controls on a seek.
+- The changes of the user are not shown either in that time, so ask for as little as you need.
+- It ends by itself. `0` or a negative number ends it at once, but there is seldom a need: mpv tells suji about a change a moment after you make it, so a `0` sent right after your last change can bring its card up.
+- A new `suji-quiet` never makes the one in progress shorter: the one that ends later counts. It is the same for all the scripts, and so is the `0`.
+
+### osd-level
+
+suji sets `osd-level=0` while `messages=yes` (the default), which silences mpv's messages about properties, but `mp.osd_message` and `show-text` from your script still show as before. A script that already uses them can keep them; `suji-message` only makes them look like the rest of suji. Two things do change for a script: setting a property that suji reports (the volume, a track, a delay...; the list is in the README) now brings a card up, also with `mp.set_property` (see [suji-quiet](#suji-quiet)), and a seek of your own (skipping an opening by itself, say) brings suji's controls up for a moment.
 
 ## Knowing when a menu is open
 
@@ -312,8 +339,9 @@ New in suji 0.10.0, so ask for it with `suji_at_least(0, 10, 0)` before you coun
 - `lang` in the items of a menu ([Flags](#flags)).
 - `suji-message` with several lines, up to 300 characters and up to 600 seconds, with an `id`, and errors in picture in picture.
 - `suji-message-clear`.
+- `suji-quiet`.
 
-Sending them to an older suji does no harm: it ignores `lang`, the `id` and `suji-message-clear`, shows the text in one line and takes the card away after 60 seconds at most.
+Sending them to an older suji does no harm: it ignores `lang`, the `id`, `suji-message-clear` and `suji-quiet`, shows the text in one line and takes the card away after 60 seconds at most.
 
 ## Icons
 

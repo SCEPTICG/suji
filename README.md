@@ -131,7 +131,7 @@ The cards cover what mpv's default keys change and mpv would report:
 
 Not pause (the button shows it), fullscreen and the window size (you see them), the edition (choosing one reloads the file), nor anything while a file is loading.
 
-Changes made by other scripts count too: a script that sets one of these properties (with `mp.set_property`, say) gets a card, even where mpv itself would have said nothing, and a seek made by a script (skipping an opening by itself, for example) brings the controls up, as mpv's bar would come up.
+Changes made by other scripts count too: a script that sets one of these properties (with `mp.set_property`, say) gets a card, even where mpv itself would have said nothing, and a seek made by a script (skipping an opening by itself, for example) brings the controls up, as mpv's bar would come up. A script that changes one only for a moment can ask suji for no cards meanwhile, with `suji-quiet` (see [`docs/api.md`](docs/api.md)).
 
 To do this, suji sets `osd-level=0` while it runs. That silences mpv's own messages and its bar, but not the messages of other scripts (`mp.osd_message`) nor `show-text` in `input.conf`. Your value comes back when mpv quits, when suji is turned off and with `messages=no`. If you already have `osd-level=0`, suji leaves it as it is and shows none of these cards nor the controls on a seek: you asked for no messages. If something else changes `osd-level` while suji runs (mpv's `O` key, say), it is yours: mpv's messages come back and suji stops showing its own, until `messages` or `enabled` is turned off and on again.
 
@@ -264,7 +264,7 @@ The name and arguments of this message are meant to stay as they are, so scripts
 
 ## For script authors
 
-Other scripts can open menus in suji (`open-menu`, `update-menu`, `close-menu`), put their own buttons in the row (`set-button` and `button:name` in `controls`), show a card at the top (`suji-message <text> [type] [seconds] [id]`) and take it away (`suji-message-clear [id]`), see which menu is open (`user-data/suji/menu/type`), know how high the controls reach (`user-data/suji/margins`) and tell that suji is loaded. The messages, the JSON of a menu, the icon names and two examples are in [`docs/api.md`](docs/api.md). That API is at 0.x and may still change.
+Other scripts can open menus in suji (`open-menu`, `update-menu`, `close-menu`), put their own buttons in the row (`set-button` and `button:name` in `controls`), show a card at the top (`suji-message <text> [type] [seconds] [id]`) and take it away (`suji-message-clear [id]`), ask for no cards about properties for a moment (`suji-quiet [seconds]`), see which menu is open (`user-data/suji/menu/type`), know how high the controls reach (`user-data/suji/margins`) and tell that suji is loaded. The messages, the JSON of a menu, the icon names and two examples are in [`docs/api.md`](docs/api.md). That API is at 0.x and may still change.
 
 ## Requirements
 

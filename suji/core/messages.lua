@@ -1,9 +1,9 @@
 -- Messages from other scripts: open-menu, update-menu, close-menu,
--- set-button, show-action, hide-action, suji-message and
--- suji-message-clear (docs/api.md has them all). The work is done by the
--- menu service (core/menu.lua), the named buttons (modules/button.lua), the
--- action buttons (modules/actions.lua) and the notices (core/notices.lua);
--- this file reads the arguments.
+-- set-button, show-action, hide-action, suji-message, suji-message-clear
+-- and suji-quiet (docs/api.md has them all). The work is done by the menu
+-- service (core/menu.lua), the named buttons (modules/button.lua), the
+-- action buttons (modules/actions.lua), the notices (core/notices.lua) and
+-- suji's own ones (core/osd.lua); this file reads the arguments.
 --
 -- Any script, and any client of mpv's IPC, can send these messages, so
 -- every argument is untrusted: JSON is size-checked before it is parsed,
@@ -26,6 +26,7 @@ local command = require "modules.command"
 local button = require "modules.button"
 local actions = require "modules.actions"
 local notices = require "core.notices"
+local osd = require "core.osd"
 
 local M = {}
 
@@ -234,5 +235,9 @@ on("suji-message-clear", function(id)
     if mp.get_time() < osd_until then mp.osd_message("", 0) end
     osd_until = -math.huge
 end)
+
+-- suji-quiet [seconds]: no notices of the properties that change meanwhile,
+-- for a script about to change some that it will put back.
+on("suji-quiet", osd.hush)
 
 return M
