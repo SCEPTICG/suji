@@ -1711,6 +1711,20 @@ Test-Case 'keys pressed before a menu opens are thrown away' {
 
 $script:Pwsh = (Get-Process -Id $PID).Path
 
+# A fake winget first on PATH for every run: it only leaves a trace. The
+# harness hides PATH from the installer, so the trace must never appear; were
+# that to break, this one would run, not the real one.
+$script:WingetTrace = P @($TestRoot, 'winget-trace.txt')
+$script:FakeWingetDir = New-TestDir 'fake-winget'
+if ([System.IO.Path]::DirectorySeparatorChar -eq '\') {
+    [System.IO.File]::WriteAllText((P @($script:FakeWingetDir, 'winget.cmd')), ('@echo winget %* >> "' + $script:WingetTrace + '"' + "`r`n"))
+}
+else {
+    $fakeWinget = P @($script:FakeWingetDir, 'winget')
+    [System.IO.File]::WriteAllText($fakeWinget, ("#!/bin/sh`necho ""winget `$*"" >> '" + $script:WingetTrace + "'`n"))
+    & chmod +x $fakeWinget
+}
+
 # A release copy of the installer, its markers replaced as tools/make-release.sh
 # does (whole lines, each exactly once), with the fake thumbfast's hash.
 function New-ReleaseScript {
@@ -1747,11 +1761,18 @@ function Invoke-IexHarness {
     if ($StrictLatest) { $cmd += ' -StrictLatest' }
     # The runs are tested as a user; the refusal as administrator has its own tests.
     if (-not $RealAdmin) { $cmd += ' -NotAdmin' }
+    # The players and folders of this machine stay out of it.
+    $cmd += ' -Sandbox ' + (& $q (New-TestDir ('harness-' + $id + '-sandbox')))
     $ErrorActionPreference = 'Continue'
-    $out = @(Invoke-WithTempDir $TempDir {
-        $stdinLines = @($Stdin) + @('')
-        $stdinLines | & $script:Pwsh -NoProfile -Command $cmd 2>&1 | ForEach-Object { [string]$_ }
-    })
+    $savedPath = $env:PATH
+    $env:PATH = $script:FakeWingetDir + [System.IO.Path]::PathSeparator + $env:PATH
+    try {
+        $out = @(Invoke-WithTempDir $TempDir {
+            $stdinLines = @($Stdin) + @('')
+            $stdinLines | & $script:Pwsh -NoProfile -Command $cmd 2>&1 | ForEach-Object { [string]$_ }
+        })
+    }
+    finally { $env:PATH = $savedPath }
     $r = $null
     if (Test-Path -LiteralPath $report) { $r = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json }
     return [pscustomobject]@{ Report = $r; Text = [string]::Join("`n", $out) }
@@ -1768,6 +1789,7 @@ function Assert-SessionClean {
     Assert-Equal @($r.Output).Count 0 ('pipeline output: ' + [string]::Join(',', @($r.Output)))
     Assert-True $r.TlsSame 'SecurityProtocol put back'
     Assert-True $r.CtrlCSame 'TreatControlCAsInput untouched'
+    Assert-True (-not (Test-Path -LiteralPath $script:WingetTrace)) ('winget was never run; output: ' + $Run.Text)
 }
 
 Test-Case 'iex at a prompt, no options: no exit, nothing left in the session' {

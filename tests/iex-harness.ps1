@@ -17,6 +17,13 @@
 #                 [Net.ServicePointManager]::SecurityProtocol, as a download on
 #                 Windows PowerShell 5.1 may need, so that the check that the
 #                 installer puts it back tests something.
+# Always, in the text run only: FindCommand (the installer's only look at
+#                 PATH) finds nothing, so no player on PATH counts and winget is
+#                 never offered, let alone run.
+# -Sandbox      : LOCALAPPDATA, APPDATA, USERPROFILE, ProgramFiles,
+#                 ProgramFiles(x86) and ProgramData point to this empty folder
+#                 and MPV_HOME is unset, in this process only: the players and
+#                 folders of the machine are not detected.
 # -NotAdmin     : Test-SujiAdmin answers no, in the text run only, so that the
 #                 runs can be tested where the tests run as administrator (a
 #                 GitHub runner); the installer's file is not touched.
@@ -34,7 +41,8 @@ param(
     [string]$Target = '',
     [string]$YesValue = '',
     [switch]$StrictLatest,
-    [switch]$NotAdmin
+    [switch]$NotAdmin,
+    [string]$Sandbox = ''
 )
 
 # The parent test run loads the installer in test mode; this run must not.
@@ -64,6 +72,15 @@ $__hCode = Get-Content -Raw -LiteralPath $Script
 $__hMarker = '$script:SujiDownloader = {'
 if (([regex]::Matches($__hCode, [regex]::Escape($__hMarker))).Count -ne 1) { throw 'iex-harness: the downloader line is not in the installer exactly once' }
 $__hCode = $__hCode.Replace($__hMarker, '$script:SujiDownloader = $global:__hDownloader; $script:SujiUnusedDownloader = {')
+$__hFind = '$cmd = Get-Command -Name $Name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1'
+if (([regex]::Matches($__hCode, [regex]::Escape($__hFind))).Count -ne 1) { throw 'iex-harness: the FindCommand line is not in the installer exactly once' }
+$__hCode = $__hCode.Replace($__hFind, '$cmd = $null')
+if ($Sandbox) {
+    foreach ($__hName in @('LOCALAPPDATA', 'APPDATA', 'USERPROFILE', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramData')) {
+        [System.Environment]::SetEnvironmentVariable($__hName, $Sandbox)
+    }
+    [System.Environment]::SetEnvironmentVariable('MPV_HOME', $null)
+}
 if ($NotAdmin) {
     $__hAdmin = 'function Test-SujiAdmin {'
     if (([regex]::Matches($__hCode, [regex]::Escape($__hAdmin))).Count -ne 1) { throw 'iex-harness: Test-SujiAdmin is not in the installer exactly once' }
