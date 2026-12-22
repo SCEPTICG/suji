@@ -24,7 +24,17 @@ under=${SUJI_TEST_BASH:-$BASH}
 passed=0
 failed=0
 ok() { passed=$((passed + 1)); [ -z "${SUJI_TEST_VERBOSE:-}" ] || printf 'ok   %s\n' "$1"; }
-fail() { failed=$((failed + 1)); printf 'FAIL %s\n' "$1"; show_out; }
+fail() { failed=$((failed + 1)); printf 'FAIL %s\n' "$1"; annotate "$1"; show_out; }
+# On GitHub Actions each failure is also an annotation, readable without the
+# log. Escaped as GitHub asks: % first, then CR and LF.
+annotate() {
+    local s=$1
+    [ "${GITHUB_ACTIONS:-}" = true ] || return 0
+    s=${s//[%]/%25}
+    s=${s//$'\r'/%0D}
+    s=${s//$'\n'/%0A}
+    printf '::error title=install.test.sh::%s\n' "$s"
+}
 check() { # check <name> <command...>
     local name="$1"
     shift
@@ -93,6 +103,7 @@ suji_fetch() {
 }
 suji_uname() { printf '%s' "${SUJI_TEST_OS:-Linux}"; }
 suji_euid() { printf '%s' "${SUJI_TEST_EUID:-1000}"; }
+if [ -n "${SUJI_TEST_STAMP:-}" ]; then suji_stamp() { printf '%s' "$SUJI_TEST_STAMP"; }; fi
 suji_apple_languages() { [ -z "${SUJI_TEST_APPLE_LANGS:-}" ] || printf '%b\n' "$SUJI_TEST_APPLE_LANGS"; }
 # mpv as the fake brew leaves it once it has "installed" it.
 suji_find_mpv() {
@@ -293,6 +304,30 @@ check 'backups: the oldest one is gone' test ! -e "$cfg-respaldo-suji-20200101-0
 check 'backups: a folder not named like one stays' test -d "$cfg-respaldo-suji-notes"
 check 'backups: those of another folder stay' test -d "$h/.config/other-respaldo-suji-20200101-000000"
 check 'backups: the one just made is kept' has "$out" "Backup: $(ls -d "$cfg"-respaldo-suji-[0-9]* | LC_ALL=C sort -t- -k5,5n | tail -n 1)"
+
+# Runs in the same second (a fixed stamp, not the clock): the new backup goes
+# after the highest number of that stamp, even when the first name is free
+# again, so it is the newest and stays; one of the same name is never touched.
+h=$(newhome backups-same)
+cfg="$h/.config/mpv"
+s=20300101-000000
+printf 'volume=50\n' >"$cfg/mpv.conf"
+mkdir -p "$cfg-respaldo-suji-$s-2" "$cfg-respaldo-suji-$s-3" "$cfg-respaldo-suji-$s-4"
+SUJI_TEST_STAMP=$s run "$h" --yes --action install
+check 'backups in the same second: exit 0' is "$rc" 0
+check 'backups in the same second: after the highest number' has "$out" "Backup: $cfg-respaldo-suji-$s-5"
+check 'backups in the same second: the new one stays' test -f "$cfg-respaldo-suji-$s-5/mpv.conf"
+check 'backups in the same second: the new one is not deleted' hasnt "$out" "deleted: $cfg-respaldo-suji-$s-5"
+check 'backups in the same second: the oldest number is gone' test ! -e "$cfg-respaldo-suji-$s-2" -a -d "$cfg-respaldo-suji-$s-4"
+check 'backups in the same second: the free first name stays free' test ! -e "$cfg-respaldo-suji-$s"
+h=$(newhome backups-taken)
+cfg="$h/.config/mpv"
+printf 'volume=50\n' >"$cfg/mpv.conf"
+mkdir -p "$cfg-respaldo-suji-$s"
+printf 'mine\n' >"$cfg-respaldo-suji-$s/mpv.conf"
+SUJI_TEST_STAMP=$s run "$h" --yes --action install
+check 'backup of the same name: a new one next to it' has "$out" "Backup: $cfg-respaldo-suji-$s-2"
+check 'backup of the same name: untouched' test "$(cat "$cfg-respaldo-suji-$s/mpv.conf")" = mine
 
 # --- interfaces set aside -----------------------------------------------------------------------
 

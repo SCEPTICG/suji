@@ -17,6 +17,9 @@
 #                 [Net.ServicePointManager]::SecurityProtocol, as a download on
 #                 Windows PowerShell 5.1 may need, so that the check that the
 #                 installer puts it back tests something.
+# -NotAdmin     : Test-SujiAdmin answers no, in the text run only, so that the
+#                 runs can be tested where the tests run as administrator (a
+#                 GitHub runner); the installer's file is not touched.
 # -StrictLatest : the session runs with Set-StrictMode -Version Latest and
 #                 $ErrorActionPreference = 'Stop' before the installer starts.
 #
@@ -30,7 +33,8 @@ param(
     [string]$Action = '',
     [string]$Target = '',
     [string]$YesValue = '',
-    [switch]$StrictLatest
+    [switch]$StrictLatest,
+    [switch]$NotAdmin
 )
 
 # The parent test run loads the installer in test mode; this run must not.
@@ -60,6 +64,11 @@ $__hCode = Get-Content -Raw -LiteralPath $Script
 $__hMarker = '$script:SujiDownloader = {'
 if (([regex]::Matches($__hCode, [regex]::Escape($__hMarker))).Count -ne 1) { throw 'iex-harness: the downloader line is not in the installer exactly once' }
 $__hCode = $__hCode.Replace($__hMarker, '$script:SujiDownloader = $global:__hDownloader; $script:SujiUnusedDownloader = {')
+if ($NotAdmin) {
+    $__hAdmin = 'function Test-SujiAdmin {'
+    if (([regex]::Matches($__hCode, [regex]::Escape($__hAdmin))).Count -ne 1) { throw 'iex-harness: Test-SujiAdmin is not in the installer exactly once' }
+    $__hCode = $__hCode.Replace($__hAdmin, 'function Test-SujiAdmin { return $false }; function Test-SujiUnusedAdmin {')
+}
 $__hCtrlC = $null
 try { $__hCtrlC = [Console]::TreatControlCAsInput } catch { }
 

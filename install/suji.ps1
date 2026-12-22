@@ -1934,6 +1934,17 @@ function New-SujiBackup {
     $base = $full + '-respaldo-suji-' + $Stamp
     $backup = $base
     $n = 2
+    # Two runs in the same second: after the highest number of this stamp, so
+    # the new one is the newest (an older one may be gone, its number free).
+    $re = '^' + [regex]::Escape((Split-Path -Path $base -Leaf)) + '(?:-(\d{1,9}))?\z'
+    foreach ($d in @(Get-ChildItem -LiteralPath $parent -Force -ErrorAction SilentlyContinue)) {
+        $m = [regex]::Match($d.Name, $re, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+        if (-not $m.Success) { continue }
+        $k = 1
+        if ($m.Groups[1].Success) { $k = [int]$m.Groups[1].Value }
+        if ($k -ge $n) { $n = $k + 1 }
+    }
+    if ($n -ne 2) { $backup = $base + '-' + $n }
     while (Test-Path -LiteralPath $backup) { $backup = $base + '-' + $n; $n++ }
     New-SujiDirectory $backup
     try {
@@ -1966,9 +1977,10 @@ function New-SujiBackupStep {
 
 # Keeps the newest $Keep backups of this folder (<config>-respaldo-suji-<stamp>,
 # siblings of it) and deletes the older ones. Only folders whose name is
-# exactly that pattern for this folder are considered; links are never touched.
+# exactly that pattern for this folder are considered; links and the backup
+# just made ($Made) are never touched.
 function Remove-SujiOldBackups {
-    param([string]$ConfigDir, [int]$Keep = $script:BackupKeep)
+    param([string]$ConfigDir, [string]$Made = '', [int]$Keep = $script:BackupKeep)
     $full = Get-SujiFullPath $ConfigDir
     $parent = Split-Path -Path $full -Parent
     if (-not $parent -or -not (Test-Path -LiteralPath $parent -PathType Container)) { return }
@@ -1983,6 +1995,7 @@ function Remove-SujiOldBackups {
     }
     $sorted = @($found | Sort-Object -Property @{ Expression = 'Stamp'; Descending = $true }, @{ Expression = 'N'; Descending = $true })
     for ($i = $Keep; $i -lt $sorted.Count; $i++) {
+        if ($Made -and (Test-SujiSamePath $sorted[$i].Path $Made)) { continue }
         try { Remove-SujiItem -Path $sorted[$i].Path -Root $parent }
         catch { Write-SujiWarn (T 'backup_prune_failed' @($sorted[$i].Path, $_.Exception.Message)) }
     }
@@ -2119,7 +2132,7 @@ function Install-SujiTarget {
     else { New-SujiDirectory $config }
 
     try {
-        if ($backup) { Remove-SujiOldBackups $config }
+        if ($backup) { Remove-SujiOldBackups $config -Made $backup }
         $old = Read-SujiRecord $config
         $scripts = Join-SujiPath $config 'scripts'
         $thumb = Join-SujiPath $scripts 'thumbfast.lua'
@@ -2203,7 +2216,7 @@ function Uninstall-SujiTarget {
     $backup = New-SujiBackupStep -ConfigDir $config -Stamp $Stamp
 
     try {
-        if ($backup) { Remove-SujiOldBackups $config }
+        if ($backup) { Remove-SujiOldBackups $config -Made $backup }
         $record = Read-SujiRecord $config
         $values = @{}
         $aside = @()

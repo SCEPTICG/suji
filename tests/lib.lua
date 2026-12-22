@@ -3,11 +3,23 @@
 
 local T = { failures = 0, count = 0 }
 
+-- On GitHub Actions each failure is also an annotation, readable without the
+-- log. Escaped as GitHub asks: % first, then CR and LF (and : and , in the title).
+local function annotate(name)
+    if os.getenv("GITHUB_ACTIONS") ~= "true" then return end
+    local function esc(s)
+        return (s:gsub("%%", "%%25"):gsub("\r", "%%0D"):gsub("\n", "%%0A"))
+    end
+    local title = esc(arg and arg[0] or "lua"):gsub(":", "%%3A"):gsub(",", "%%2C")
+    io.write("::error title=", title, "::", esc(name), "\n")
+end
+
 function T.check(cond, name)
     T.count = T.count + 1
     if not cond then
         T.failures = T.failures + 1
         io.stderr:write("FAIL: " .. name .. "\n")
+        annotate(name)
     end
 end
 

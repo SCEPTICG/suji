@@ -43,8 +43,6 @@ jobs:
           persist-credentials: false
       # The bash of macOS (3.2) and its BSD tools, as the installer meets them.
       - name: install/suji.sh with /bin/bash
-        env:
-          SUJI_TEST_BASH: /bin/bash
         run: |
           /bin/bash --version | head -n 1
           /bin/bash tests/install.test.sh
@@ -58,8 +56,9 @@ jobs:
           persist-credentials: false
       - name: install/suji.ps1 with PowerShell 7
         shell: pwsh
-        run: pwsh -NoProfile -NonInteractive -File tests/install.Tests.ps1
+        run: ./tests/install.Tests.ps1
       # Most people run irm | iex from Windows PowerShell 5.1.
       - name: install/suji.ps1 with Windows PowerShell 5.1
+        if: success() || failure()
         shell: pwsh
         run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tests/install.Tests.ps1

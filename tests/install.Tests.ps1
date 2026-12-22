@@ -70,6 +70,11 @@ function Test-Case {
     catch {
         $script:Failed++
         Write-Host ('FAIL ' + $Name) -ForegroundColor Red
+        # On GitHub Actions also an annotation, readable without the log.
+        # Escaped as GitHub asks: % first, then CR and LF.
+        if ($env:GITHUB_ACTIONS -eq 'true') {
+            Write-Host ('::error title=install.Tests.ps1::' + $Name.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A'))
+        }
         Write-Host ('     ' + $_.Exception.Message + ' (line ' + $_.InvocationInfo.ScriptLineNumber + ')') -ForegroundColor Red
     }
 }
@@ -589,6 +594,43 @@ Test-Case 'backups: the three newest stay, others and look-alikes are left alone
     $left = @(Get-ChildItem -LiteralPath $d -Directory | ForEach-Object { $_.Name } | Sort-Object)
     Assert-Equal ([string]::Join(' ', $left)) ([string]::Join(' ', @('mpv', 'mpv-respaldo-hikari-20240101-000000', 'mpv-respaldo-suji-20250104-000000',
                 'mpv-respaldo-suji-20260101-000000', 'mpv-respaldo-suji-20260101-000000-2', 'mpv-respaldo-suji-mine', 'mpv2-respaldo-suji-20240101-000000'))) 'folders left'
+}
+
+# Runs in the same second: the new backup goes after the highest number of that
+# stamp, even when the first name is free again, so it is the newest and stays;
+# one of the same name is never touched.
+Test-Case 'backups in the same second: after the highest number, and kept' {
+    $d = New-TestDir 'rotate-same'
+    $cfg = P @($d, 'mpv')
+    Set-TestFile (P @($cfg, 'mpv.conf')) "volume=50`n"
+    foreach ($n in @(2, 3, 4)) { Set-TestFile (P @($d, ('mpv-respaldo-suji-20300101-000000-' + $n), 'mpv.conf')) 'old' }
+    Install-Test $cfg -Stamp '20300101-000000'
+    $left = @(Get-ChildItem -LiteralPath $d -Directory | ForEach-Object { $_.Name } | Sort-Object)
+    Assert-Equal ([string]::Join(' ', $left)) 'mpv mpv-respaldo-suji-20300101-000000-3 mpv-respaldo-suji-20300101-000000-4 mpv-respaldo-suji-20300101-000000-5' 'folders left'
+    Assert-Equal (Get-TestText (P @($d, 'mpv-respaldo-suji-20300101-000000-5', 'mpv.conf'))) "volume=50`n" 'the new one'
+}
+
+Test-Case 'backup of the same name: a new one next to it, the old one untouched' {
+    $d = New-TestDir 'backup-taken'
+    $cfg = P @($d, 'mpv')
+    Set-TestFile (P @($cfg, 'mpv.conf')) "volume=50`n"
+    Set-TestFile (P @($d, 'mpv-respaldo-suji-20300101-000000', 'mpv.conf')) 'mine'
+    $b = New-SujiBackup -ConfigDir $cfg -Stamp '20300101-000000'
+    Assert-Equal $b (P @($d, 'mpv-respaldo-suji-20300101-000000-2')) 'the new one'
+    Assert-Equal (Get-TestText (P @($d, 'mpv-respaldo-suji-20300101-000000', 'mpv.conf'))) 'mine' 'the old one'
+}
+
+Test-Case 'backups: the one just made is never deleted' {
+    $d = New-TestDir 'rotate-made'
+    $cfg = P @($d, 'mpv')
+    New-Item -ItemType Directory -Path $cfg | Out-Null
+    foreach ($s in @('20300101-000000', '20300102-000000', '20300103-000000', '20300104-000000')) {
+        Set-TestFile (P @($d, ('mpv-respaldo-suji-' + $s), 'mpv.conf')) 'old'
+    }
+    $made = P @($d, 'mpv-respaldo-suji-20300101-000000')
+    Remove-SujiOldBackups $cfg -Made $made
+    Assert-True (Test-Path -LiteralPath $made) 'the one just made stays'
+    Assert-Equal @(Get-ChildItem -LiteralPath $d -Directory -Filter 'mpv-respaldo-suji-*').Count 4 'nothing else deleted'
 }
 
 Test-Case 'a link inside the folder is not followed by the backup' {
@@ -1665,7 +1707,7 @@ function New-ReleaseScript {
 
 function Invoke-IexHarness {
     param([string]$Script, [hashtable]$Downloads = @{}, [string]$Mode = 'iex', [string[]]$Stdin = @(),
-        [string]$Action = '', [string]$Target = '', [string]$YesValue = '', [switch]$StrictLatest, [string]$TempDir = '')
+        [string]$Action = '', [string]$Target = '', [string]$YesValue = '', [switch]$StrictLatest, [string]$TempDir = '', [switch]$RealAdmin)
     $id = [guid]::NewGuid().ToString('N')
     $report = P @($TestRoot, ('harness-' + $id + '.json'))
     $dl = P @($TestRoot, ('harness-' + $id + '-downloads.json'))
@@ -1676,6 +1718,8 @@ function Invoke-IexHarness {
     if ($Target) { $cmd += ' -Target ' + (& $q $Target) }
     if ($YesValue) { $cmd += ' -YesValue ' + $YesValue }
     if ($StrictLatest) { $cmd += ' -StrictLatest' }
+    # The runs are tested as a user; the refusal as administrator has its own tests.
+    if (-not $RealAdmin) { $cmd += ' -NotAdmin' }
     $ErrorActionPreference = 'Continue'
     $out = @(Invoke-WithTempDir $TempDir {
         $stdinLines = @($Stdin) + @('')
@@ -1773,6 +1817,16 @@ Test-Case 'release with a wrong hash through [scriptblock]::Create: nothing inst
     Assert-True (-not (Test-Exists $cfg)) 'nothing installed'
     Assert-Equal @(Get-ChildItem -LiteralPath $tmp -Force).Count 0 'temp folder removed'
 }
+
+# Only where the tests really run as administrator (a GitHub runner).
+if (Test-SujiAdmin) {
+    Test-Case 'iex as a real administrator: refused, exit code 2' {
+        $run = Invoke-IexHarness -Script $InstallScript -Stdin @('1') -RealAdmin
+        Assert-SessionClean $run 2
+        Assert-True ($run.Text.Contains((T 'admin_refused'))) ('message; output: ' + $run.Text)
+    }
+}
+else { Write-Host 'skip iex as a real administrator (not one here)' }
 
 Test-Case 'Spanish through iex' {
     $saved = $env:SUJI_LANG

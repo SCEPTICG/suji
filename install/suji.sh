@@ -1298,6 +1298,7 @@ thumbfast_uptodate() {
 # Replaceable in tests.
 suji_uname() { uname -s; }
 suji_euid() { id -u; }
+suji_stamp() { date +%Y%m%d-%H%M%S; }
 suji_flatpak_mpv() {
     [ -d "$HOME/.var/app/io.mpv.Mpv" ] && return 0
     command -v flatpak >/dev/null 2>&1 && flatpak info io.mpv.Mpv >/dev/null 2>&1
@@ -1451,7 +1452,7 @@ looks_like_mpv_config() {
 # to folders are skipped, never followed; a linked file is copied as the file.
 # A copy that fails half-way is deleted.
 make_backup() {
-    local parent rel items base n
+    local parent rel items base n d re='^-([0-9]{1,9})$'
     BACKUP=''
     parent=${CFG%/*}
     [ -n "$parent" ] || { SUJI_ERR=$(T target_root "$CFG"); return 1; }
@@ -1468,6 +1469,17 @@ make_backup() {
     base="$CFG-respaldo-suji-$STAMP"
     BACKUP=$base
     n=2
+    # Two runs in the same second: after the highest number of this stamp, so
+    # the new one is the newest (an older one may be gone, its number free).
+    for d in "$base" "$base"-*; do
+        [ -e "$d" ] || [ -L "$d" ] || continue
+        d=${d#"$base"}
+        if [ -z "$d" ]; then d=1
+        elif [[ $d =~ $re ]]; then d=$((10#${BASH_REMATCH[1]}))
+        else continue; fi
+        [ "$d" -lt "$n" ] || n=$((d + 1))
+    done
+    [ "$n" -eq 2 ] || BACKUP="$base-$n"
     while [ -e "$BACKUP" ] || [ -L "$BACKUP" ]; do BACKUP="$base-$n"; n=$((n + 1)); done
     if ! mkdir "$BACKUP"; then SUJI_ERR=$(clean_text "$BACKUP"); BACKUP=''; return 1; fi
     for rel in "${items[@]}"; do
@@ -1482,7 +1494,7 @@ make_backup() {
 
 # Keeps the newest BACKUP_KEEP backups of CFG and deletes older ones. Only
 # folders named exactly <config>-respaldo-suji-<stamp>[-n] next to it count;
-# links are never touched.
+# links and the backup just made (BACKUP) are never touched.
 prune_backups() {
     local parent leaf d name re list path kept=0
     parent=${CFG%/*}
@@ -1502,6 +1514,7 @@ prune_backups() {
         [ -n "$path" ] || continue
         kept=$((kept + 1))
         [ "$kept" -gt "$BACKUP_KEEP" ] || continue
+        [ "$path" != "$BACKUP" ] || continue
         if is_inside "$path" "$parent" && rm -rf "$path"; then
             info "$(T backup_pruned "$(clean_text "$path")")"
         else
@@ -2186,7 +2199,7 @@ main() {
         return 0
     fi
 
-    STAMP=$(date +%Y%m%d-%H%M%S)
+    STAMP=$(suji_stamp)
     if [ "$action" = install ]; then
         # Everything is downloaded and checked before any folder is touched.
         TEMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/suji-install.XXXXXX") || { error mktemp; return 1; }
