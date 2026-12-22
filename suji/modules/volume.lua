@@ -2,9 +2,10 @@
 -- or drag). The slider unfolds while the cursor is on the speaker, pushing
 -- what follows to the right, and folds again a moment after the cursor has
 -- left the speaker and the slider; never while dragging it. The wheel over
--- either changes the volume by 5.
+-- either changes the volume by 5, the other way with reverse_volume_wheel.
 
 local animation = require "core.animation"
+local opts = require "core.options"
 
 local M = {}
 
@@ -120,6 +121,9 @@ function M.release(ctx)
     if not over then M.hover(ctx, false) end
 end
 
-function M.wheel(_, dir) mp.commandv("add", "volume", tostring(5 * dir)) end
+function M.wheel(_, dir)
+    if opts.reverse_volume_wheel then dir = -dir end
+    mp.commandv("add", "volume", tostring(5 * dir))
+end
 
 return M

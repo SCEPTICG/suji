@@ -99,7 +99,13 @@ To uninstall by hand, delete the `scripts/suji` folder (and `script-opts/suji.co
 - **Timeline:** it rises from the bottom edge to just above the row as the controls come. Click to seek, or drag; the part already loaded is a lighter grey. While the cursor is on the timeline, the time in the row shows the time under the cursor, dimmed; with [thumbnails](#thumbnails), that time goes in the thumbnail's box instead.
 - **Play/pause:** the button on the left.
 - **Previous and next:** after it, the previous and the next entry of the playlist, files or streams. They are only there when the playlist has more than one entry; the previous one hides on the first entry and the next one on the last.
-- **Volume:** on the left, only the speaker at first. With the cursor on it, the slider unfolds and pushes the time to the right; it folds again a moment after the cursor leaves both. Click the speaker to mute, click or drag the slider to set the volume, and use the wheel over either to change it by 5.
+- **Volume:** on the left, only the speaker at first. With the cursor on it, the slider unfolds and pushes the time to the right; it folds again a moment after the cursor leaves both. Click the speaker to mute, click or drag the slider to set the volume, and use the wheel over either to change it by 5. On macOS with natural scrolling the wheel goes the other way round: `reverse_volume_wheel=yes` turns it for suji's volume, and these two lines in `input.conf` do the same over the video, which is mpv's:
+
+  ```
+  WHEEL_UP   add volume -2
+  WHEEL_DOWN add volume 2
+  ```
+
 - **Time:** click it to switch between the duration and the remaining time.
 - **Fullscreen:** the button on the right.
 - **Picture in picture:** the button before fullscreen, described below.
@@ -207,6 +213,7 @@ All options, with their defaults and what they do, are in [`docs/suji.conf`](doc
 | `messages` | `yes` | suji's own messages instead of mpv's (see [Messages](#messages)) |
 | `message_duration` | `1.5` | seconds a card stays on screen |
 | `track_flags` | `yes` | a flag before each track whose language suji knows, in the menus |
+| `reverse_volume_wheel` | `no` | the wheel over the volume the other way round, for macOS natural scrolling |
 | `debug` | `no` | log to the mpv console |
 
 `script-opts/suji.conf` is read when mpv starts; changes to the file apply the next time mpv is opened. While mpv runs, options can be changed through the `script-opts` property, with a `suji-` prefix, and suji applies them at once:

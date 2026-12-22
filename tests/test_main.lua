@@ -317,7 +317,7 @@ for k, v in pairs(o) do
         T.eq(shown[k], want, "docs/suji.conf: #" .. k .. "= shows the default")
     end
 end
-T.eq(nopts, 14, "every option")
+T.eq(nopts, 15, "every option")
 
 -- Controls ----------------------------------------------------------------
 local function last_cmd() local c = mp.commands[#mp.commands]; return c and table.concat(c, " ") end
@@ -371,6 +371,12 @@ mp.bindings["suji-wheel-up"].fn()
 T.eq(last_cmd(), "add volume 5", "wheel up")
 mp.bindings["suji-wheel-down"].fn()
 T.eq(last_cmd(), "add volume -5", "wheel down")
+package.loaded["core.options"].reverse_volume_wheel = true
+mp.bindings["suji-wheel-up"].fn()
+T.eq(last_cmd(), "add volume -5", "reverse_volume_wheel: wheel up lowers")
+mp.bindings["suji-wheel-down"].fn()
+T.eq(last_cmd(), "add volume 5", "reverse_volume_wheel: wheel down raises")
+package.loaded["core.options"].reverse_volume_wheel = false
 mp.advance(0.3) -- the slider unfolds: from 116 to 180
 mp.mouse(148, 680)
 mp.button("down")
