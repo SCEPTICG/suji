@@ -1,5 +1,5 @@
 -- Text helpers that do not depend on the locale: UTF-8 length and cuts,
--- capitals and fitting a line in a width. No mpv dependencies.
+-- capitals and fitting a text in a width. No mpv dependencies.
 
 local M = {}
 
@@ -57,6 +57,37 @@ function M.fit(text, max_w, width_of)
     local cut = (M.prefix(text, lo):gsub("%s+$", "")) .. ELLIPSIS
     if lo == 0 and width_of(cut) > max_w then return "" end
     return cut
+end
+
+-- text in at most n lines, each at most max_w wide: a list. A line break in
+-- it is kept, a line too wide goes on in the next one from a space, and a
+-- word wider than a line is cut between characters. What does not fit in
+-- n lines is left out, with "…" at the end of the last one.
+function M.wrap(text, max_w, n, width_of)
+    local out = {}
+    for p in text:gmatch("[^\n]+") do
+        if #out == n then
+            -- One more line than there is room for.
+            local last = out[n]
+            if last:sub(-#ELLIPSIS) ~= ELLIPSIS then last = last .. ELLIPSIS end
+            out[n] = M.fit(last, max_w, width_of)
+            break
+        end
+        while #out < n - 1 and width_of(p) > max_w do
+            local lo, hi = 1, math.max(1, M.len(p) - 1) -- one character at least, so it always ends
+            while lo < hi do
+                local mid = math.ceil((lo + hi) / 2)
+                if width_of(M.prefix(p, mid)) <= max_w then lo = mid else hi = mid - 1 end
+            end
+            local head = M.prefix(p, lo)
+            -- Back to the last space, unless the word ends right there.
+            if p:sub(#head + 1, #head + 1) ~= " " then head = head:match("^(.*[^ ]) +[^ ]*$") or head end
+            out[#out + 1] = head:match("^(.-) *$")
+            p = p:sub(#head + 1):match("^ *(.*)$")
+        end
+        if p ~= "" then out[#out + 1] = M.fit(p, max_w, width_of) end
+    end
+    return out
 end
 
 -- The title to show: media-title, without the extension when mpv fell back

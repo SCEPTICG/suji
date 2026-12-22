@@ -1,6 +1,6 @@
 -- Messages from other scripts: open-menu, update-menu, close-menu,
--- set-button, show-action, hide-action and suji-message (docs/api.md has
--- them all). The work is done by the menu service (core/menu.lua), the
+-- set-button, show-action, hide-action, suji-message and
+-- suji-message-clear (docs/api.md has them all). The work is done by the menu service (core/menu.lua), the
 -- named buttons (modules/button.lua), the action buttons
 -- (modules/actions.lua) and the notices (core/notices.lua); this file
 -- reads the arguments.
@@ -192,15 +192,29 @@ on("hide-action", function(id)
     if id == nil or id == "" then actions.hide() elseif type(id) == "string" then actions.hide(id) end
 end)
 
+local osd_until = -math.huge -- when the last text given to mp.osd_message goes
+
 -- suji-message <text> [type] [seconds]: a notice. While suji is turned off
 -- or messages=no, mpv shows the text instead, so it is never lost; in
--- picture in picture, nothing.
+-- picture in picture, which has no cards, only an error.
 on("suji-message", function(t, kind, seconds)
-    local s = notices.clean(t)
+    local s = notices.clean_message(t)
     if not s then return warn("suji-message: no text, ignored") end
     seconds = notices.seconds(seconds)
-    if not (opts.enabled and opts.messages) then return mp.osd_message(s, seconds) end
-    notices.show(s, nil, kind, seconds)
+    if not (opts.enabled and opts.messages) or (state.pip and kind == "error") then
+        osd_until = mp.get_time() + seconds
+        return mp.osd_message(s, seconds)
+    end
+    notices.show_message(s, kind, seconds)
+end)
+
+-- suji-message-clear: takes away what suji-message put on screen, the card
+-- or mpv's text. mpv's only while it can still be there: after that, a text
+-- on screen is of another script.
+on("suji-message-clear", function()
+    notices.dismiss()
+    if mp.get_time() < osd_until then mp.osd_message("", 0) end
+    osd_until = -math.huge
 end)
 
 return M

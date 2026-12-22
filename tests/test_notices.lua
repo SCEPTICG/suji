@@ -60,8 +60,36 @@ T.eq(N.seconds("3"), 3, "seconds: a number in a string")
 T.eq(N.seconds("nan"), 1.5, "seconds: NaN, the option")
 T.eq(N.seconds("-1"), 1.5, "seconds: negative, the option")
 T.eq(N.seconds("inf"), 1.5, "seconds: infinite, the option")
-T.eq(N.seconds("1e9"), 60, "seconds: at most 60")
+T.eq(N.seconds("600"), 600, "seconds: 600")
+T.eq(N.seconds("1e9"), 600, "seconds: at most 600")
 T.eq(N.seconds("0.01"), 0.1, "seconds: at least 0.1")
+
+-- The text of a suji-message.
+T.eq(N.clean_message(nil), nil, "clean_message: no text")
+T.eq(N.clean_message(" \n\t\r\n "), nil, "clean_message: only spaces and line breaks")
+T.eq(N.clean_message("  Saved  "), "Saved", "clean_message: spaces around go")
+T.eq(N.clean_message("one\r\ntwo\n\n  \nthree\tx"), "one\ntwo\nthree x", "clean_message: lines, no empty ones, tabs as spaces")
+T.eq(N.clean_message("a\nb\nc\nd"), "a\nb\nc\226\128\166", "clean_message: a fourth line is left out, with …")
+T.eq(N.clean_message("a\nb\nc\n \n"), "a\nb\nc", "clean_message: an empty fourth one is nothing left out")
+T.eq(N.clean_message("a\27[1m\nb\226\128\174"), "a?[1m\nb???", "clean_message: control characters and bidi show as ?")
+T.eq(N.clean_message(("\195\169"):rep(400)), ("\195\169"):rep(300), "clean_message: at most 300 characters, whole")
+
+-- Wrapping, with every character 10 px wide.
+local text = require "core.text"
+local function wrap(t, w) return table.concat(text.wrap(t, w, 3, function(l) return 10 * text.len(l) end), "|") end
+T.eq(wrap("one two", 70), "one two", "wrap: it fits")
+T.eq(wrap("one two three", 70), "one two|three", "wrap: from a space, the word that ends at the edge stays")
+T.eq(wrap("one two three", 60), "one|two|three", "wrap: a word that does not fit goes to the next line")
+T.eq(wrap("a\nb c", 100), "a|b c", "wrap: a line break")
+T.eq(wrap("abcdefghij", 40), "abcd|efgh|ij", "wrap: a word wider than a line is cut")
+T.eq(wrap("ab cdefghij", 40), "ab|cdef|ghij", "wrap: a long word after a short one starts its own line")
+T.eq(wrap(("\227\129\130"):rep(7), 30), ("\227\129\130"):rep(3) .. "|" .. ("\227\129\130"):rep(3) .. "|\227\129\130",
+    "wrap: Japanese, between characters")
+T.eq(wrap("one two three four five", 50), "one|two|thre\226\128\166", "wrap: too much for three lines: cut, with …")
+T.eq(wrap("one two\nx\nyy", 50), "one|two|x\226\128\166", "wrap: a line break past the third line: … too")
+T.eq(wrap("one two\nabcde\nyy", 50), "one|two|abcd\226\128\166", "wrap: … takes the place of what does not fit")
+T.eq(wrap("one two\nabcd\226\128\166\nyy", 50), "one|two|abcd\226\128\166", "wrap: never two …")
+T.eq(wrap("abc", 5), "a|b|", "wrap: narrower than a character: it ends all the same")
 
 -- Geometry: centred at the top, below the title only when it would cover it.
 local b = N.box({ w = 1280, h = 720, scale = 1 }, 100, nil)
@@ -70,6 +98,9 @@ T.near((b.x0 + b.x1) / 2, 640, "box: centred")
 T.eq(b.y0, 24, "box: at the top, as the title")
 T.eq(b.y1 - b.y0, 36, "box: 36 px tall")
 T.near(b.tx, b.x0 + 27, "box: the text after the stripe")
+b = N.box({ w = 1280, h = 720, scale = 1 }, 100, nil, 3)
+T.eq(b.y1 - b.y0, 76, "box: three lines, 40 px taller")
+T.eq(b.cy, 62, "box: its middle")
 b = N.box({ w = 1280, h = 720, scale = 1 }, 100, { x0 = 32, x1 = 300, y0 = 24, y1 = 70 })
 T.eq(b.y0, 24, "box: a short title is far: it stays at the top")
 b = N.box({ w = 1280, h = 720, scale = 1 }, 100, { x0 = 32, x1 = 1248, y0 = 24, y1 = 70 })
@@ -367,6 +398,136 @@ T.eq(notices().shown(), false, "turned off: the card goes at once")
 mp.advance(0.1)
 T.eq(mp.active_timers(), 0, "and its timer")
 
+-- Lines, seconds and suji-message-clear ------------------------------------------------
+-- The fake mp cannot measure: a character counts 0.55 x 15 = 8.25 px, so 67
+-- of them fit in the 560 px of a line.
+local function ys() -- the centre of each line of text
+    local t = {}
+    for y in card_text():gmatch("\\an4\\pos%([%d.]+,([%d.]+)%)") do t[#t + 1] = y end
+    return table.concat(t, " ")
+end
+-- The black panel: x0, y0, x1, y1.
+local function panel()
+    local m = card_text():match("\\1c&H000000&\\1a&H66&\\p3}([^{]*)")
+    local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
+    for x, y in m:gmatch("(%-?%d+) (%-?%d+)") do
+        x, y = x / 4, y / 4
+        x0, x1, y0, y1 = math.min(x0, x), math.max(x1, x), math.min(y0, y), math.max(y1, y)
+    end
+    return x0, y0, x1, y1
+end
+start()
+-- One line: the same card, to the byte, as suji's own of one line.
+notices().show("Saved", nil, "success", 3)
+mp.advance(1)
+local own = card_text()
+wait_gone()
+mp.send("suji-message", "Saved", "success", "3")
+mp.advance(1)
+T.check(own ~= "" and card_text() == own, "one line: drawn as suji's own card")
+local x0, y0, x1, y1 = panel()
+T.eq(y1 - y0, 36, "one line: 36 px tall")
+wait_gone()
+-- Three lines.
+mp.send("suji-message", "One\nLonger line\r\nThree", "warn", "3")
+mp.advance(1)
+T.eq(ys(), "42.0 62.0 82.0", "three lines, 20 px apart, the first where a single one goes")
+x0, y0, x1, y1 = panel()
+T.eq(y1 - y0, 76, "three lines: 76 px tall")
+T.near(x1 - x0, 41 + 11 * 8.25, "as wide as the longest line", 0.5)
+T.near((x0 + x1) / 2, 640, "centred", 0.5)
+for x in card_text():gmatch("\\an4\\pos%(([%d.]+),") do T.near(tonumber(x), x0 + 27, "each line starts at the left", 0.2) end
+T.eq(mp.active_timers(), 1, "one timer")
+wait_gone()
+-- Too wide: wrapped at 560 px, and only when something changes.
+mp.send("suji-message", ("word "):rep(20), nil, "60")
+mp.advance(1)
+T.eq(ys(), "42.0 62.0", "100 characters: two lines")
+x0, y0, x1, y1 = panel()
+T.check(x1 - x0 <= 41 + 560, "never wider than 560 px of text")
+local probes = mp.probes
+local request = package.loaded["core.painter"].request
+for _ = 1, 5 do request(); mp.advance(0.1) end
+T.eq(mp.probes, probes, "nothing measured again on a repaint")
+mp.fire("osd-dimensions", { w = 300, h = 720 })
+mp.advance(0.1)
+T.check(mp.probes > probes, "a narrower window: measured again")
+T.eq(ys(), "42.0 62.0 82.0", "and wrapped to it")
+T.check(has(card_text(), "\226\128\166"), "what does not fit in three lines: …")
+probes = mp.probes
+mp.fire("osd-font", "Other")
+request()
+mp.advance(0.1)
+T.check(mp.probes > probes, "another font: measured again")
+mp.fire("osd-dimensions", { w = 1280, h = 720 })
+mp.send("suji-message-clear")
+mp.advance(1)
+T.eq(notices().shown(), false, "clear: gone")
+-- suji's own cards: still one line.
+notices().show(("word "):rep(60))
+mp.advance(0.3)
+T.eq(ys(), "42.0", "suji's own card: one line, cut")
+wait_gone()
+
+-- Up to 600 s; the option of the user, up to 60.
+mp.send("suji-message", "Long", nil, "600")
+mp.advance(599)
+T.eq(notices().shown(), true, "600 s: still there at 599")
+mp.advance(2)
+T.eq(notices().shown(), false, "and gone after them")
+mp.send("suji-message", "Longer", nil, "5000")
+mp.advance(599)
+T.eq(notices().shown(), true, "over 600 s: 600")
+mp.advance(2)
+T.eq(notices().shown(), false, "and not more")
+mp.set_opts({ message_duration = 100 })
+T.eq(package.loaded["core.options"].message_duration, 60, "message_duration: at most 60")
+mp.set_opts({ message_duration = 1.5 })
+
+-- suji-message-clear: the card of a script, with the fade.
+mp.send("suji-message", "Loading", nil, "600")
+mp.advance(1)
+mp.send("suji-message-clear")
+mp.advance(0.05)
+T.eq(notices().shown(), true, "clear: it fades out")
+mp.advance(0.3)
+T.eq(notices().shown(), false, "and goes")
+T.eq(mp.active_timers(), 0, "clear: no timer left")
+-- Nothing on screen: nothing happens.
+local n_logs, n_osd, n_updates = #mp.logs, #mp.osd, #mp.updates
+mp.send("suji-message-clear")
+mp.advance(1)
+T.eq(#mp.logs, n_logs, "clear with nothing: no word in the log")
+T.eq(#mp.osd, n_osd, "clear with nothing: mpv's text is left alone")
+T.eq(#mp.updates, n_updates, "clear with nothing: nothing drawn")
+-- suji's own card stays, and a long one does not come back after it.
+base("volume", 100)
+mp.send("suji-message", "Loading", nil, "600")
+mp.advance(1)
+set("volume", 107)
+T.check(has(card_text(), "107%") and not has(card_text(), "Loading"), "suji's card takes the place of a long one")
+mp.send("suji-message-clear")
+mp.advance(0.5)
+T.check(has(card_text(), "107%"), "clear: suji's own card stays")
+wait_gone()
+T.eq(notices().shown(), false, "the long one does not come back")
+-- mpv's text, only while it can still be there.
+mp.set_opts({ messages = false })
+mp.send("suji-message", "One\nTwo", nil, "10")
+T.eq(mp.osd[#mp.osd][1], "One\nTwo", "mp.osd_message: with its lines")
+mp.advance(5)
+mp.send("suji-message-clear")
+T.eq(mp.osd[#mp.osd][1], "", "clear: mpv's text too")
+n_osd = #mp.osd
+mp.send("suji-message-clear")
+T.eq(#mp.osd, n_osd, "clear again: nothing to take away")
+mp.send("suji-message", "Three", nil, "10")
+mp.advance(11)
+n_osd = #mp.osd
+mp.send("suji-message-clear")
+T.eq(#mp.osd, n_osd, "clear after its seconds: the text there now is of another script")
+T.eq(mp.active_timers(), 0, "no timers at rest")
+
 -- Below the title while the title is on screen.
 start()
 mp.fire("media-title", "A title long enough to reach the middle of the window and well past it, really long")
@@ -382,5 +543,12 @@ say("Hello")
 mp.advance(0.05)
 y = tonumber(painted():match("\\pos%([%d.]+,([%d.]+)%)[^\n]*Hello"))
 T.eq(y, 42, "without the title, at the top: its centre 42 px down")
+
+-- Three lines too, over a title they would cover.
+mp.mouse(640, 690)
+mp.advance(1)
+say("Hello\nthere\nyou")
+y = tonumber(painted():match("\\pos%([%d.]+,([%d.]+)%)[^\n]*Hello"))
+T.check(y and y > 80, "three lines go below the title too (y " .. tostring(y) .. ")")
 
 T.done("test_notices")

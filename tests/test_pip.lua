@@ -653,4 +653,29 @@ T.check(painted():find("}Skip opening", 1, true) ~= nil, "it shows when the wind
 mp.advance(5)
 T.eq(mp.active_timers(), 0, "no timers at rest")
 
+-- suji-message inside: no cards; an error goes to mpv's own text -----------------------
+start({ ["current-window-scale"] = 1 })
+key()
+resize(320, 180)
+mp.advance(1)
+local notices = package.loaded["core.notices"]
+for _, kind in ipairs({ "info", "success", "warn", "bogus" }) do mp.send("suji-message", "Saved", kind, "3") end
+mp.send("suji-message", "Saved")
+mp.advance(0.1)
+T.eq(notices.shown(), false, "no card inside")
+T.eq(#mp.osd, 0, "nor mpv's text, but for an error")
+mp.send("suji-message", "Could not save\nDisk full", "error", "4")
+T.eq(notices.shown(), false, "an error: no card either")
+T.eq(mp.osd[1] and mp.osd[1][1], "Could not save\nDisk full", "an error: mpv's text, the same")
+T.eq(mp.osd[1] and mp.osd[1][2], 4, "with its seconds")
+mp.send("suji-message-clear")
+T.eq(mp.osd[2] and mp.osd[2][1], "", "suji-message-clear takes it away")
+key()
+resize(W, H)
+mp.advance(5)
+mp.send("suji-message", "Oops", "error")
+mp.advance(0.1)
+T.eq(notices.shown(), true, "back: a card again")
+T.eq(#mp.osd, 2, "and not mpv's text")
+
 T.done("test_pip")

@@ -2,7 +2,8 @@
 -- "Volume 52%" or "Subtitles English", for a moment (message_duration).
 -- suji shows them in place of mpv's own messages when it takes those over
 -- (core/osd.lua), and other scripts send theirs with suji-message
--- (core/messages.lua, docs/api.md).
+-- (core/messages.lua, docs/api.md). suji's own are one line; a message can
+-- take up to MAX_LINES.
 --
 -- One card at a time: a new notice replaces the one on screen at once,
 -- with no fade between them. A stripe on its left tells the kind: info in
@@ -28,15 +29,19 @@ local M = {}
 
 M.KINDS = { info = true, success = true, warn = true, error = true }
 M.MAX_TEXT = 120 -- characters of a text
-M.SECONDS = opts.LIMITS.message_duration -- how long one can stay, at least and at most
+M.MAX_MESSAGE = 300 -- characters of a suji-message
+M.SECONDS = { 0.1, 600 } -- how long one can stay, at least and at most
 
 -- Sizes in px at scale 1. The look is the menus' and the action buttons'.
-local H = 36           -- the card's height
+local H = 36           -- the card's height, with one line
+local LINE = 20        -- and for each line more
+local MAX_LINES = 3    -- of a suji-message
+local MAX_W = 560      -- the widest line of a suji-message
 local TOP = 24         -- from the top edge, as the title
 local BELOW = 10       -- under the title, when the card moves there
 local SIDE = 20        -- kept free on both sides of the window
 local PAD = 14         -- from the card's edges to the stripe and the text
-local STRIPE_W, STRIPE_H, STRIPE_GAP = 3, 16, 10
+local STRIPE_W, STRIPE_H, STRIPE_GAP = 3, 16, 10 -- its height grows with the lines
 local SIZE = 15
 local BG_OPACITY = 0.6
 local RADIUS = 8
@@ -45,7 +50,9 @@ local LABEL_DIM = 0.7  -- the label before a value ("Volume" in "Volume 52%")
 -- rrggbb of each kind but info, which takes the accent.
 local COLORS = { success = "55c77a", warn = "f2b234", error = "e5534b" }
 
-local card -- { label, value, kind } on screen or fading out, nil: none
+-- On screen or fading out, nil: none. { label, value, kind }, or { message,
+-- kind } for a suji-message, which keeps its lines in wrapped (see lines_of).
+local card
 local tween = animation.new(0.15)
 
 -- Ends the card: armed by show, for as long as it should stay.
@@ -63,6 +70,26 @@ function M.clean(t)
     return t ~= "" and t or nil
 end
 
+-- The text of a suji-message: as M.clean, but of at most MAX_MESSAGE
+-- characters, and its line breaks stay, as "\n", without empty lines; at
+-- most MAX_LINES of them, the last one with "…" if there were more.
+function M.clean_message(t)
+    if type(t) ~= "string" then return nil end
+    t = text.prefix(t:sub(1, 4 * M.MAX_MESSAGE), M.MAX_MESSAGE):gsub("\r\n", "\n"):gsub("[\r\t]", " ")
+    local lines = {}
+    for line in t:gmatch("[^\n]+") do
+        line = draw.printable(line):match("^ *(.-) *$")
+        if line ~= "" then
+            if #lines == MAX_LINES then
+                lines[MAX_LINES] = lines[MAX_LINES] .. "\226\128\166"
+                break
+            end
+            lines[#lines + 1] = line
+        end
+    end
+    return #lines > 0 and table.concat(lines, "\n") or nil
+end
+
 -- A kind of M.KINDS; anything else is info.
 function M.kind(k) return M.KINDS[k] and k or "info" end
 
@@ -73,20 +100,39 @@ function M.seconds(v)
     return math.max(M.SECONDS[1], math.min(M.SECONDS[2], v))
 end
 
--- Show a card: label, and after it value (nil: none), dimmer; kind, see
--- M.kind; seconds, see M.seconds. Nothing in picture in picture or with
--- suji turned off.
-function M.show(label, value, kind, seconds)
-    if not opts.enabled or state.pip or type(label) ~= "string" then return end
-    local now = mp.get_time()
-    card = { label = label, value = value, kind = M.kind(kind) }
+-- Put the card c on screen for seconds, in place of the one there. Nothing
+-- in picture in picture or with suji turned off.
+local function put(c, seconds)
+    if not opts.enabled or state.pip then return end
+    card = c
     if opts.debug then
-        msg.info(("notice %s: %s%s"):format(card.kind, label, value and " " .. value or ""))
+        msg.info(("notice %s: %s%s"):format(c.kind, c.message and c.message:gsub("\n", " ") or c.label,
+            c.value and " " .. c.value or ""))
     end
-    animation.set_target(tween, 1, now) -- already 1 on screen: no fade
+    animation.set_target(tween, 1, mp.get_time()) -- already 1 on screen: no fade
     timer:kill()
     timer.timeout = M.seconds(seconds)
     timer:resume()
+    painter.request()
+end
+
+-- Show a card of one line: label, and after it value (nil: none), dimmer;
+-- kind, see M.kind; seconds, see M.seconds.
+function M.show(label, value, kind, seconds)
+    if type(label) ~= "string" then return end
+    put({ label = label, value = value, kind = M.kind(kind) }, seconds)
+end
+
+-- Show the text of a suji-message, from M.clean_message.
+function M.show_message(t, kind, seconds)
+    put({ message = t, kind = M.kind(kind) }, seconds)
+end
+
+-- Fade out the card of a suji-message; suji's own stays.
+function M.dismiss()
+    if not card or not card.message then return end
+    timer:kill()
+    animation.set_target(tween, 0, mp.get_time())
     painter.request()
 end
 
@@ -102,24 +148,41 @@ end
 -- True while a card is on screen or fading out.
 function M.shown() return card ~= nil end
 
--- The card's box in a window st for a text tw px wide: { x0, y0, x1, y1,
--- cy, tx }, tx where the text starts. Centred, at most the window's width
+-- The card's box in a window st for a text tw px wide of n lines (1 when
+-- nil): { x0, y0, x1, y1, cy, tx }, cy its middle and tx where the text
+-- starts. Centred, at most the window's width
 -- less SIDE on each side. title: the title's zone when it is on screen
 -- (modules/title.lua), else nil; the card goes below it if it would cover
 -- it.
-function M.box(st, tw, title)
+function M.box(st, tw, title, n)
     local s = st.scale
+    local h = (H + LINE * ((n or 1) - 1)) * s
     local w = math.min((2 * PAD + STRIPE_W + STRIPE_GAP) * s + tw, st.w - 2 * SIDE * s)
     local x0 = (st.w - w) / 2
     local y0 = TOP * s
     if title and x0 < title.x1 + SIDE * s then y0 = title.y1 + BELOW * s end
-    return { x0 = x0, y0 = y0, x1 = x0 + w, y1 = y0 + H * s, cy = y0 + H * s / 2,
+    return { x0 = x0, y0 = y0, x1 = x0 + w, y1 = y0 + h, cy = y0 + h / 2,
              tx = x0 + (PAD + STRIPE_W + STRIPE_GAP) * s }
 end
 
 -- The widest a text can be in a window st.
 local function room(st)
     return st.w - 2 * SIDE * st.scale - (2 * PAD + STRIPE_W + STRIPE_GAP) * st.scale
+end
+
+-- The lines of a suji-message's card c and the width of the longest one.
+-- Kept in the card: wrapped and measured again only when the width there
+-- is, the scale or the font change, never per frame.
+local function lines_of(c, width)
+    local max_w = math.min(MAX_W * state.scale, room(state))
+    local w = c.wrapped
+    if not w or w.max_w ~= max_w or w.scale ~= state.scale or w.font ~= state.font then
+        w = { max_w = max_w, scale = state.scale, font = state.font, tw = 0 }
+        w.lines = text.wrap(c.message, max_w, MAX_LINES, width)
+        for _, l in ipairs(w.lines) do w.tw = math.max(w.tw, width(l)) end
+        c.wrapped = w
+    end
+    return w.lines, w.tw
 end
 
 -- ASS for the card at time now, and whether it is still fading. title:
@@ -135,23 +198,35 @@ function M.render(now, title)
     if state.w <= 0 or state.h <= 0 then return nil, running end
     local s, ctx = state.scale, modules.ctx
     local function width(t) return ctx.text_width(t, SIZE) end
-    local whole = card.value and card.label .. " " .. card.value or card.label
-    local tw, parts = width(whole), nil
-    if tw <= room(state) then
-        parts = card.value and { { card.label .. " ", LABEL_DIM * p }, { card.value, p } } or { { whole, p } }
+    local lines, tw -- each line as draw.text takes it
+    if card.message then
+        local list
+        list, tw = lines_of(card, width)
+        lines = {}
+        for i, l in ipairs(list) do lines[i] = { { l, p } } end
     else
-        -- Too wide for the window: cut, in one colour.
-        whole = text.fit(whole, room(state), width)
-        tw, parts = width(whole), { { whole, p } }
+        local whole = card.value and card.label .. " " .. card.value or card.label
+        tw = width(whole)
+        if tw <= room(state) then
+            lines = { card.value and { { card.label .. " ", LABEL_DIM * p }, { card.value, p } } or { { whole, p } } }
+        else
+            -- Too wide for the window: cut, in one colour.
+            whole = text.fit(whole, room(state), width)
+            tw, lines = width(whole), { { { whole, p } } }
+        end
     end
-    local b = M.box(state, tw, title and modules.title.zone(state) or nil)
+    local b = M.box(state, tw, title and modules.title.zone(state) or nil, #lines)
     local color = draw.color(COLORS[card.kind] or opts.accent) or "&HFFFFFF&"
-    return table.concat({
+    local more = LINE * (#lines - 1) * s / 2 -- from the middle to the first line, and to the last
+    local out = {
         draw.round_rect(b.x0, b.y0, b.x1, b.y1, RADIUS * s, { color = "&H000000&", opacity = BG_OPACITY * p }),
-        draw.round_rect(b.x0 + PAD * s, b.cy - STRIPE_H * s / 2, b.x0 + (PAD + STRIPE_W) * s,
-            b.cy + STRIPE_H * s / 2, STRIPE_W * s / 2, { color = color, opacity = p }),
-        draw.text(b.tx, b.cy, 4, parts, ctx.style(SIZE, p)),
-    }, "\n"), running
+        draw.round_rect(b.x0 + PAD * s, b.cy - STRIPE_H * s / 2 - more, b.x0 + (PAD + STRIPE_W) * s,
+            b.cy + STRIPE_H * s / 2 + more, STRIPE_W * s / 2, { color = color, opacity = p }),
+    }
+    for i, parts in ipairs(lines) do
+        out[#out + 1] = draw.text(b.tx, b.cy - more + LINE * (i - 1) * s, 4, parts, ctx.style(SIZE, p))
+    end
+    return table.concat(out, "\n"), running
 end
 
 return M
