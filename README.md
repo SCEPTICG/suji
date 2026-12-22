@@ -274,7 +274,7 @@ mpv 0.39 or newer.
 
 `tests/run.sh` runs the unit tests with Lua 5.1 (`LUA=luajit tests/run.sh` for another Lua), a smoke test with a windowless mpv and, if `xvfb-run` is installed, tests with real clicks and messages in a virtual display.
 
-On GitHub, every push runs the unit tests and the installer tests on Linux, macOS (with its own bash 3.2) and Windows (PowerShell 7 and Windows PowerShell 5.1): `.github/workflows/tests.yml`. `tests/run.sh unit`, `install-sh` or `install-ps1` runs just one of those parts.
+On GitHub, every push and pull request runs the unit tests and the installer tests on Linux, macOS (with its own bash 3.2) and Windows (PowerShell 7 and Windows PowerShell 5.1): `.github/workflows/tests.yml`. `tests/run.sh unit`, `install-sh` or `install-ps1` runs just one of those parts.
 
 ## License
 
